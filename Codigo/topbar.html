@@ -1,7 +1,7 @@
 <!--
     Barra superior padrão (usada em todas as telas)
 
-    Autor: Sophia Dalla Bernardina Lopes
+    Autor: Sophia Dalla Bernardina Lopes 
 -->
 
 <!-- Cabecalho -->
@@ -19,11 +19,18 @@
         <h5 id="topbar-titulo" class="mdi mdi-view-dashboard mb-0">
             Sistema
         </h5>
-    </div>
-    <div class="ms-auto">
-        <a href="login.html" class="menu-item active">
-            <label class="mdi mdi-account"></label>
-            Login
-        </a>
-    </div>
+    </div><div class="ms-auto d-flex align-items-center gap-3">
+
+    <!-- Botão de Login  feito por: Sophia S Fabri-->
+    <a href="login.html" id="linkLogin" class="menu-item">
+        <label class="mdi mdi-account"></label>
+        Login
+    </a>
+
+    <!-- Botão de Logout -->
+    <a href="#" id="btnLogout" class="menu-item" style="display: none;">
+        <label class="mdi mdi-logout"></label>
+        Sair
+    </a>
+
 </div>
