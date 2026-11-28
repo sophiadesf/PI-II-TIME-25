@@ -24,7 +24,19 @@ fetch("topbar.html")
         const titulo = titulos[pagina] || "Sistema";
 
         document.getElementById("topbar-titulo").textContent = titulo;
+    // Verifica se existe um usuário logado
+const usuarioId = pegarIdUsuarioLogado();
+
+const botaoLogin = document.getElementById("linkLogin");
+const botaoLogout = document.getElementById("btnLogout");
+
+// Exibe Login ou Sair conforme o estado de autenticação
+if (botaoLogin && botaoLogout) {
+    botaoLogin.style.display = usuarioId ? "none" : "inline-flex";
+    botaoLogout.style.display = usuarioId ? "inline-flex" : "none";
+}
     })
+    
     .catch(erro => console.error("Erro ao carregar topbar:", erro));
     
 fetch("menu.html")
@@ -87,3 +99,21 @@ function protegerPagina() {
 
 // Executa a proteção assim que o arquivo for carregado
 protegerPagina();
+
+// Função para realizar o logout
+document.addEventListener("click", function(event) {
+
+    const botaoLogout = event.target.closest("#btnLogout");
+
+    if (botaoLogout) {
+        event.preventDefault();
+
+        // Remove os dados do usuário e o token
+        localStorage.removeItem("usuarioLogado");
+        localStorage.removeItem("token");
+
+        // Redireciona para a tela de Login
+        window.location.replace("login.html");
+    }
+
+});
