@@ -1,0 +1,177 @@
+<!--
+    Tela de Listagem de Demandas
+    Autor: João Felipe Bodo Pinheiro
+-->
+    
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <!-- Configura a codificação e a adaptação da interface a diferentes tamanhos de tela. -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demandas</title>
+    <!-- Carrega os estilos compartilhados, o Bootstrap, os ícones e os estilos específicos da listagem. -->
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/listademandas.css">
+    <!-- Carrega os scripts de layout e listagem após a leitura do HTML. -->
+    <script src="js/layout.js" defer></script>
+    <script src="js/listademandas.js" defer></script>
+</head>
+<body class="pagina-ld">
+    <!-- Área reservada à barra superior, preenchida pelo layout.js. -->
+    <div id="topbar"></div>
+    <div class="layout">
+        <!-- Área reservada ao menu lateral compartilhado. -->
+        <div id="menu"></div>
+        <main class="main-ld">
+            <!-- Cabeçalho: o JavaScript atualiza o primeiro parágrafo. -->
+            <header class="cabecalho-ld">
+                <div>
+                    <span class="secao-ld">GESTÃO DE DEMANDAS</span>
+                    <h1>Lista de Demandas</h1>
+                    <p aria-live="polite">Carregando demandas...</p>
+                </div>
+            </header>
+
+            <!-- Contagem dos resultados por status. -->
+            <section class="resumo-status-ld" aria-label="Contagem por status das demandas listadas" aria-live="polite">
+                    <div class="status-item-ld">
+                        <span>Abertas</span>
+                        <strong data-status-ld="aberta">—</strong>
+                    </div>
+                    <div class="status-item-ld">
+                        <span>Em andamento</span>
+                        <strong data-status-ld="em andamento">—</strong>
+                    </div>
+                    <div class="status-item-ld">
+                        <span>Em revisão</span>
+                        <strong data-status-ld="em revisao">—</strong>
+                    </div>
+                    <div class="status-item-ld">
+                        <span>Concluídas</span>
+                        <strong data-status-ld="concluida">—</strong>
+                    </div>
+                    <div class="status-item-ld">
+                        <span>Canceladas</span>
+                        <strong data-status-ld="cancelada">—</strong>
+                    </div>
+            </section>
+
+            <div class="corpo-ld">
+                <!-- Os IDs dos filtros são utilizados pelo listademandas.js. -->
+                <aside class="painel-filtros-ld" aria-label="Filtros de demandas">
+                    <div class="titulo-filtros-ld">
+                        <span class="mdi mdi-tune-variant" aria-hidden="true"></span>
+                        <h2>Filtros</h2>
+                    </div>
+                    <!-- A validação da pesquisa é realizada pelo JavaScript; os filtros são opcionais. -->
+                    <form id="form-filtros-ld" novalidate>
+                        <!-- Campo para buscar demandas por título ou descrição, com espaço para mensagem de validação. -->
+                        <label class="rotulo-pesquisa-ld" for="pesquisa">Pesquisar</label>
+                        <div class="pesquisa">
+                            <span class="mdi mdi-magnify" aria-hidden="true"></span>
+                            <input id="pesquisa" class="form-control" type="search"
+                                placeholder="Título ou descrição" aria-describedby="erroPesquisa">
+                            <div id="erroPesquisa" class="invalid-feedback" aria-live="polite"></div>
+                        </div>
+                        <!-- Permite selecionar um ou mais status das demandas. -->
+                        <fieldset class="grupo-filtro-ld">
+                            <legend>Status</legend>
+                            <div class="form-check">
+                                <input id="fs-aberta" class="form-check-input" type="checkbox">
+                                <label for="fs-aberta" class="form-check-label">Aberta</label>
+                            </div>
+                            <div class="form-check">
+                                <input id="fs-andamento" class="form-check-input" type="checkbox">
+                                <label for="fs-andamento" class="form-check-label">Em andamento</label>
+                            </div>
+                            <div class="form-check">
+                                <input id="fs-revisao" class="form-check-input" type="checkbox">
+                                <label for="fs-revisao" class="form-check-label">Em revisão</label>
+                            </div>
+                            <div class="form-check">
+                                <input id="fs-concluida" class="form-check-input" type="checkbox">
+                                <label for="fs-concluida" class="form-check-label">Concluída</label>
+                            </div>
+                            <div class="form-check">
+                                <input id="fs-cancelada" class="form-check-input" type="checkbox">
+                                <label for="fs-cancelada" class="form-check-label">Cancelada</label>
+                            </div>
+                        </fieldset>
+                        <!-- Permite limitar os resultados pelas prioridades selecionadas. -->
+                        <fieldset class="grupo-filtro-ld">
+                            <legend>Prioridade</legend>
+                            <div class="form-check">
+                                <input id="fp-critica" class="form-check-input" type="checkbox">
+                                <label for="fp-critica" class="form-check-label">Crítica</label>
+                            </div>
+                            <div class="form-check">
+                                <input id="fp-alta" class="form-check-input" type="checkbox">
+                                <label for="fp-alta" class="form-check-label">Alta</label>
+                            </div>
+                            <div class="form-check">
+                                <input id="fp-media" class="form-check-input" type="checkbox">
+                                <label for="fp-media" class="form-check-label">Média</label>
+                            </div>
+                            <div class="form-check">
+                                <input id="fp-baixa" class="form-check-input" type="checkbox">
+                                <label for="fp-baixa" class="form-check-label">Baixa</label>
+                            </div>
+                        </fieldset>
+                        <!-- Permite filtrar pela classificação das demandas. -->
+                        <fieldset class="grupo-filtro-ld">
+                            <legend>Tipo</legend>
+                            <div class="form-check">
+                                <input id="ft-tarefa" class="form-check-input" type="checkbox">
+                                <label for="ft-tarefa" class="form-check-label">Tarefa</label>
+                            </div>
+                            <div class="form-check">
+                                <input id="ft-defeito" class="form-check-input" type="checkbox">
+                                <label for="ft-defeito" class="form-check-label">Defeito</label>
+                            </div>
+                            <div class="form-check">
+                                <input id="ft-melhoria" class="form-check-input" type="checkbox">
+                                <label for="ft-melhoria" class="form-check-label">Melhoria</label>
+                            </div>
+                            <div class="form-check">
+                                <input id="ft-documentacao" class="form-check-input" type="checkbox">
+                                <label for="ft-documentacao" class="form-check-label">Documentação</label>
+                            </div>
+                        </fieldset>
+                        <!-- Aciona a consulta ao backend com os critérios selecionados. -->
+                        <button class="btn-filtro" id="btn-filtro" type="submit" aria-describedby="erroFiltro">
+                            <span class="mdi mdi-filter-outline" aria-hidden="true"></span>
+                            Aplicar filtros
+                        </button>
+                        <div id="erroFiltro" class="invalid-feedback" aria-live="polite"></div>
+                    </form>
+                </aside>
+
+                <!-- Área dos resultados e opções de ordenação previstas no escopo. -->
+                <section class="area-listagem-ld" aria-labelledby="titulo-resultados-ld">
+                    <div class="cabecalho-resultados-ld">
+                        <h2 id="titulo-resultados-ld">Demandas</h2>
+                        <div class="ordem-ld">
+                            <label for="ordenar-ld">Ordenar por</label>
+                            <select id="ordenar-ld" class="form-select form-select-sm">
+                                <option value="titulo">Título (A–Z)</option>
+                                <option value="prioridade">Prioridade (crítica primeiro)</option>
+                                <option value="dataCriacao">Data de criação (recentes)</option>
+                                <option value="prazo">Prazo (mais próximo)</option>
+                                <option value="status">Status</option>
+                            </select>
+                        </div>
+                    </div>
+                    <!-- Os cards continuam sendo inseridos pelo JavaScript existente. -->
+                    <div class="listagem"></div>
+                </section>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

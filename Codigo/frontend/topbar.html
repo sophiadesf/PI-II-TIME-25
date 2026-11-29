@@ -1,0 +1,40 @@
+<!--
+    Barra superior padrão (usada em todas as telas)
+
+    Autor: Sophia Dalla Bernardina Lopes 
+-->
+
+<!-- Cabecalho -->
+<div class="topbar d-flex ">
+    <div class="logo">
+        <div class="logo-icon">
+            <span class="mdi mdi-layers-triple" aria-hidden="true"></span>
+        </div>
+        <div>
+            <h2 class="text-white mb-0">Gestão de Demandas</h2>
+        </div>
+    </div>
+    <div class="page-name">
+        <h5 id="topbar-titulo" class="mdi mdi-view-dashboard mb-0">
+            Sistema
+        </h5>
+    </div>
+    <div class="ms-auto d-flex align-items-center gap-3 topbar-acoes">
+
+    <!-- Identificação obtida da sessão no servidor -->
+    <span id="topbar-usuario" class="topbar-usuario" hidden></span>
+
+    <!-- Botão de Login  feito por: Sophia S Fabri-->
+    <a href="login.html" id="linkLogin" class="menu-item" style="display: none;">
+        <label class="mdi mdi-account"></label>
+        Login
+    </a>
+
+    <!-- Botão de Logout -->
+    <a href="#" id="btnLogout" class="menu-item" style="display: none;">
+        <label class="mdi mdi-logout"></label>
+        Sair
+    </a>
+
+</div>
+</div>

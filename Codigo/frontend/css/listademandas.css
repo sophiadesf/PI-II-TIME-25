@@ -1,0 +1,428 @@
+/*
+    Estilos da tela de Listagem de Demandas
+    Autor: João Felipe Bodo Pinheiro
+*/
+
+/* Cor de fundo neutra da página de listagem. */
+.pagina-ld {
+    background: #f4f6f8;
+}
+
+/* Define a paleta local, o espaço do conteúdo e a rolagem principal. */
+.main-ld {
+    --ld-azul: #3C6F9B;
+    --ld-escuro: #1E3D58;
+    --ld-texto: #141C31;
+    --ld-secundario: #64748b;
+    --ld-borda: #e0e6ec;
+    flex: 1;
+    min-width: 0;
+    height: calc(100vh - 64px);
+    padding: 30px clamp(18px, 2.5vw, 36px) 36px;
+    overflow-y: auto;
+    color: var(--ld-texto);
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5df transparent;
+}
+
+/* Cabeçalho e painel de contadores. */
+.cabecalho-ld {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+}
+
+.secao-ld {
+    color: var(--ld-azul);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.3px;
+}
+
+.cabecalho-ld h1 {
+    margin: 6px 0;
+    font-size: clamp(23px, 2vw, 30px);
+    font-weight: 750;
+    letter-spacing: -0.8px;
+}
+
+.cabecalho-ld p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--ld-secundario);
+}
+
+/* Organiza os cinco contadores em colunas de mesma largura. */
+.resumo-status-ld {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border: 1px solid var(--ld-borda);
+    border-radius: 12px;
+    background: #fff;
+    margin-bottom: 26px;
+    padding: 16px 0;
+}
+
+.status-item-ld {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 0 clamp(10px, 1.4vw, 20px);
+    min-width: 0;
+}
+
+/* Separa visualmente os indicadores sem criar novos blocos coloridos. */
+.status-item-ld + .status-item-ld {
+    border-left: 1px solid var(--ld-borda);
+}
+
+.status-item-ld span {
+    color: var(--ld-secundario);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.status-item-ld strong {
+    color: var(--ld-escuro);
+    font-size: 27px;
+    font-weight: 750;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Filtros e resultados compartilham uma única área de rolagem. */
+.corpo-ld {
+    display: grid;
+    grid-template-columns: minmax(200px, 235px) minmax(0, 1fr);
+    align-items: start;
+    gap: 22px;
+}
+
+/* Estiliza o painel lateral que reúne a pesquisa e os critérios de filtragem. */
+.painel-filtros-ld {
+    background: #fff;
+    border: 1px solid var(--ld-borda);
+    border-radius: 12px;
+    padding: 18px;
+}
+
+.titulo-filtros-ld,
+.cabecalho-resultados-ld {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.titulo-filtros-ld {
+    margin-bottom: 18px;
+}
+
+.titulo-filtros-ld > .mdi {
+    font-size: 19px;
+    color: var(--ld-azul);
+}
+
+.titulo-filtros-ld h2,
+.cabecalho-resultados-ld h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 750;
+}
+
+.rotulo-pesquisa-ld,
+.grupo-filtro-ld legend {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ld-texto);
+    margin-bottom: 8px;
+}
+
+/* Posiciona o ícone de pesquisa dentro do campo sem impedir a digitação. */
+.pesquisa {
+    position: relative;
+    margin-bottom: 17px;
+}
+
+.pesquisa > .mdi {
+    position: absolute;
+    top: 8px;
+    left: 10px;
+    font-size: 18px;
+    line-height: 22px;
+    color: var(--ld-secundario);
+    pointer-events: none;
+}
+
+.pesquisa .form-control {
+    height: 38px;
+    padding: 7px 10px 7px 34px;
+    font-size: 12px;
+    border: 1px solid #dbe3eb;
+    border-radius: 7px;
+    background-color: #f8fafb;
+}
+
+.pesquisa .form-control:focus {
+    background: #fff;
+    border-color: var(--ld-azul);
+    box-shadow: 0 0 0 3px rgba(60, 111, 155, .12);
+}
+
+/* Agrupa os filtros por categoria e mantém o espaçamento uniforme. */
+.grupo-filtro-ld {
+    border: 0;
+    border-top: 1px solid #edf0f3;
+    padding: 13px 0 10px;
+    margin: 0;
+    min-width: 0;
+}
+
+.grupo-filtro-ld legend {
+    float: none;
+    width: auto;
+    padding-right: 8px;
+    margin-bottom: 8px;
+}
+
+.grupo-filtro-ld .form-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 26px;
+    margin: 0 0 3px;
+    padding-left: 0;
+}
+
+.grupo-filtro-ld .form-check-input {
+    flex-shrink: 0;
+    float: none;
+    margin: 0;
+    width: 15px;
+    height: 15px;
+    border-color: #c4cfd9;
+    cursor: pointer;
+}
+
+/* Utiliza o azul principal para indicar filtros selecionados. */
+.grupo-filtro-ld .form-check-input:checked {
+    background-color: var(--ld-azul);
+    border-color: var(--ld-azul);
+}
+
+.grupo-filtro-ld .form-check-input:focus {
+    box-shadow: 0 0 0 3px rgba(60, 111, 155, .13);
+}
+
+.grupo-filtro-ld .form-check-label {
+    font-size: 12px;
+    color: #465568;
+    cursor: pointer;
+}
+
+/* Define a aparência e o alinhamento do botão que aplica os filtros. */
+.btn-filtro {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    width: 100%;
+    min-height: 40px;
+    margin-top: 8px;
+    padding: 8px 10px;
+    color: #fff;
+    background: var(--ld-azul);
+    border: 1px solid var(--ld-azul);
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    transition: background-color .15s, border-color .15s;
+}
+
+.btn-filtro:hover {
+    background: var(--ld-escuro);
+    border-color: var(--ld-escuro);
+}
+
+.btn-filtro .mdi { font-size: 16px; }
+.btn-filtro.is-invalid + .invalid-feedback { display: block; }
+
+/* Cards gerados pelo JS: a estrutura interna permanece inalterada. */
+.area-listagem-ld { min-width: 0; }
+
+.cabecalho-resultados-ld {
+    min-height: 25px;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.ordem-ld {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ld-secundario);
+}
+
+.ordem-ld .mdi { font-size: 16px; }
+
+/* Distribui os cards em uma grade responsiva conforme a largura disponível. */
+.listagem {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr));
+    gap: 16px;
+    align-items: start;
+    align-content: start;
+}
+
+/* Mantém os cards com altura fixa e largura adaptável, inclusive após novos cadastros. */
+.card-ld {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    width: 100%;
+    height: 365px;
+    padding: 18px;
+    background: white;
+    border: 1px solid var(--ld-borda);
+    border-radius: 12px;
+    overflow: hidden;
+    transition: border-color .18s, box-shadow .18s;
+}
+
+/* O JS acrescenta a classe Bootstrap shadow; reduzimos sua intensidade. */
+.card-ld.shadow {
+    box-shadow: 0 2px 8px rgba(20, 28, 49, .035) !important;
+}
+
+.card-ld.shadow:hover {
+    border-color: #b8cbdc;
+    box-shadow: 0 4px 14px rgba(20, 28, 49, .07) !important;
+}
+
+/* Permite rolar textos extensos internamente, sem alterar a altura dos cards. */
+.card-ld > div {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    padding-right: 3px;
+}
+
+.card-ld h3 {
+    color: var(--ld-texto);
+    font-size: 16px;
+    font-weight: 750;
+    line-height: 1.45;
+    letter-spacing: -.25px;
+    margin: 0 0 8px;
+}
+
+.card-ld p {
+    color: var(--ld-secundario);
+    font-size: 12px;
+    line-height: 1.6;
+    margin: 0 0 14px;
+}
+
+/* Organiza os campos obrigatórios da demanda, incluindo projeto e datas. */
+.card-ld ul {
+    list-style: none;
+    margin: 0;
+    padding: 10px 0 0;
+    border-top: 1px solid #edf0f3;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.card-ld li {
+    color: #465568;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.card-ld li strong {
+    font-weight: 700;
+    color: var(--ld-escuro);
+    margin-right: 3px;
+}
+
+/* Mantém o acesso aos detalhes alinhado na parte inferior direita do card. */
+.detalhes-ld {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    align-self: flex-end;
+    flex-shrink: 0;
+    min-height: 32px;
+    padding: 6px 10px;
+    margin-top: 12px;
+    color: var(--ld-azul);
+    background: #f1f5f9;
+    border: 1px solid #e0e9f0;
+    border-radius: 7px;
+    text-decoration: none;
+    font-size: 11px;
+    font-weight: 700;
+    transition: background .15s, color .15s;
+}
+
+/* Acrescenta o rótulo visual ao link de detalhes gerado pelo JavaScript. */
+.detalhes-ld::before { content: 'Ver detalhes'; }
+.detalhes-ld svg { width: 10px; height: 10px; }
+.detalhes-ld:hover { color: white; background: var(--ld-azul); }
+
+/* Destaca os controles durante a navegação por teclado. */
+.btn-filtro:focus-visible,
+.detalhes-ld:focus-visible {
+    outline: 2px solid var(--ld-azul);
+    outline-offset: 3px;
+}
+
+/* Mensagens de vazio e erro criadas pelo JavaScript ocupam toda a grade. */
+.listagem > :not(.card-ld) { grid-column: 1 / -1; }
+
+/* Reduz a largura dos filtros em telas intermediárias. */
+@media (max-width: 1050px) {
+    .corpo-ld { grid-template-columns: minmax(180px, 200px) minmax(0, 1fr); gap: 14px; }
+    .painel-filtros-ld { padding: 14px; }
+}
+
+/* Empilha filtros e resultados e reorganiza os contadores em telas menores. */
+@media (max-width: 800px) {
+    .corpo-ld { grid-template-columns: 1fr; }
+    .resumo-status-ld { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; }
+    .status-item-ld:nth-child(odd) { border-left: 0; }
+    .status-item-ld:last-child { grid-column: 1 / -1; }
+}
+
+/* Adapta a disposição do menu e do conteúdo para celulares. */
+@media (max-width: 560px) {
+    .pagina-ld .layout { flex-direction: column; overflow-y: auto; }
+    .pagina-ld #menu .sidebar { width: 100%; height: auto; }
+    .main-ld { flex: 0 0 auto; height: auto; overflow: visible; padding: 20px 14px; }
+}
+
+/* Respeita a preferência do usuário por menos animações. */
+@media (prefers-reduced-motion: reduce) {
+    .card-ld, .detalhes-ld, .btn-filtro { transition: none; }
+}
+
+/* O seletor de ordenação mantém a mesma paleta dos filtros. */
+.ordem-ld .form-select {
+    width: auto;
+    max-width: 100%;
+    border: 1px solid var(--ld-borda);
+    color: var(--ld-texto);
+    font-size: 12px;
+    border-radius: 7px;
+}
+.ordem-ld .form-select:focus {
+    border-color: var(--ld-azul);
+    box-shadow: 0 0 0 3px rgba(60, 111, 155, .12);
+}
