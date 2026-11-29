@@ -122,7 +122,7 @@ app.use("/dashboard", rotasDashboard);          // GET /dashboard
 app.use("/demandas", rotasListagem);            // GET /demandas (filtros, busca e ordenação)
 app.use("/demandas", rotasDemandas);            // POST /demandas
 app.use("/projetos", rotasProjetos);            // GET /projetos
-app.use("/demandas", rotasDetalhesDemanda);     // GET /demandas/:id e comentários
+app.use("/demandas", rotasDetalhesDemanda);     // GET/PUT /demandas/:id, histórico e comentários
 
 // Qualquer rota que não existir responde 404 em JSON
 app.use((req: Request, res: Response) => {
