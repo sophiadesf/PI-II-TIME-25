@@ -327,7 +327,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 mostrarErroGeral(
                     formLogin,
-                    'Não foi possível comunicar com a API. Verifique http://localhost:3000/ e http://localhost:3000/banco.'
+                    'Não foi possível comunicar com a API. Verifique http://localhost:3000/status e http://localhost:3000/banco.'
                 );
 
             } finally {

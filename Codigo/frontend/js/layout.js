@@ -25,7 +25,7 @@ let consultaSessao;
 function normalizarEndereco() {
     const url = new URL(window.location.href);
     if (url.protocol === "file:") {
-        alert("Abra esta página pelo Live Server do VS Code. A porta 3000 é exclusiva da API.");
+        alert("Abra o sistema pelo servidor: http://localhost:3000");
         return true;
     }
     if (url.hostname === "127.0.0.1" || url.hostname === "[::1]") {
@@ -74,7 +74,7 @@ function verificarAutenticacao() {
                     const aviso = document.createElement("div");
                     aviso.className = "alert alert-danger m-3";
                     aviso.setAttribute("role", "alert");
-                    aviso.textContent = "Não foi possível confirmar a sessão. Verifique a API em http://localhost:3000/ e recarregue a página.";
+                    aviso.textContent = "Não foi possível confirmar a sessão. Verifique a API em http://localhost:3000/status e recarregue a página.";
                     if (document.body) document.body.prepend(aviso);
                 }
                 return null;

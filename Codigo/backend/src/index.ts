@@ -5,6 +5,7 @@
 */
 
 import cors from 'cors';
+import path from 'path';
 import session from 'express-session';
 import { randomBytes } from 'crypto';
 import { nomeCookie } from './autenticacao';
@@ -56,8 +57,13 @@ app.use((req, res, next) => {
 // Deixa o JSON das respostas formatado (com quebra de linha e recuo de 2 espaços)
 app.set("json spaces", 2);
 
-// Rota inicial para verificar se o servidor está respondendo
-app.get("/", (req: Request, res: Response) => {
+// Serve as páginas do frontend (Codigo/frontend) pelo próprio servidor.
+// Assim, abrir http://localhost:3000 mostra o sistema (index.html), e as páginas
+// e a API ficam na mesma origem, o que evita problemas de CORS e de cookie de sessão.
+app.use(express.static(path.join(__dirname, "..", "..", "frontend")));
+
+// Rota para verificar se a API está respondendo
+app.get("/status", (req: Request, res: Response) => {
     res.status(200).json({ mensagem: "API do Sistema de Acompanhamento de Demandas ativa" });
 });
 
