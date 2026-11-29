@@ -897,3 +897,50 @@ body.login-page {
     color: #fff;
     flex-shrink: 0;
 }
+
+/* =========================================================
+   Indicadores complementares do Dashboard
+   Sophia Dalla Bernardina Lopes
+ ========================================================= */
+
+/* Organização dos cards de indicadores do Dashboard */
+.dashboard-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Indicador de demandas críticas */
+.indicador-critico {
+    color: #dc2626;
+}
+
+/* Indicador de demandas próximas do prazo */
+.indicador-prazo {
+    color: #d97706;
+}
+
+/* Distribuição das demandas por prioridade e tipo */
+.dashboard-grid-distribuicao {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Painéis de demandas críticas e próximas do prazo */
+.painel-alertas {
+    margin-top: 20px;
+}
+
+/* Ajuste dos indicadores para telas menores */
+@media (max-width: 1100px) {
+    .dashboard-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 768px) {
+    .dashboard-cards {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-grid-distribuicao {
+        grid-template-columns: 1fr;
+    }
+}
