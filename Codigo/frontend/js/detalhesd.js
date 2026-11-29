@@ -1,6 +1,9 @@
 /*
     JavaScript da tela de Detalhes da Demanda.
     As informações são consultadas e salvas no banco pela API.
+    A API identifica o usuário pelo cookie de sessão; o autor de comentários e alterações
+    nunca é enviado pelo frontend. Aqui só se mostra o que o perfil pode fazer; quem garante
+    as regras é a API.
     Autor: Arthur Cavallaro Paioli
 */
 const API_URL = "http://localhost:3000";
@@ -10,8 +13,51 @@ const idDemanda = parametros.get("id");
 const caixaStatus = document.getElementById("alterar_status");
 const caixaComentario = document.getElementById("caixaComentario");
 const fundo = document.getElementById("fundoCinza");
+const botaoStatus = document.getElementById("botao-sec");
+const botaoEditar = document.getElementById("botao-pri");
 let emModoEdicao = false;
 let demandaAtual = null;
+
+// Mesmas regras do ciclo de vida da API (Documento de Visão, itens 2.1 e 2.2.4).
+const TRANSICOES = {
+    "Aberta": ["Em andamento", "Cancelada"],
+    "Em andamento": ["Em revisao", "Cancelada"],
+    "Em revisao": ["Em andamento", "Concluida", "Cancelada"]
+};
+const TRANSICOES_MEMBRO = {
+    "Aberta": ["Em andamento"],
+    "Em andamento": ["Em revisao"]
+};
+const ROTULOS_STATUS = {
+    "Aberta": "Aberta",
+    "Em andamento": "Em andamento",
+    "Em revisao": "Em revisão",
+    "Concluida": "Concluída",
+    "Cancelada": "Cancelada"
+};
+const TIPOS = [
+    ["Tarefa", "Tarefa"],
+    ["Defeito", "Defeito"],
+    ["Melhoria", "Melhoria"],
+    ["Documentacao", "Documentação"]
+];
+const PRIORIDADES = [
+    ["Critica", "Crítica"],
+    ["Alta", "Alta"],
+    ["Media", "Média"],
+    ["Baixa", "Baixa"]
+];
+
+// Todas as chamadas levam o cookie de sessão, exigido pela API.
+function chamarApi(caminho, opcoes = {}) {
+    const cabecalhos = opcoes.body !== undefined ? { "Content-Type": "application/json" } : {};
+    return fetch(`${API_URL}${caminho}`, {
+        ...opcoes,
+        credentials: "include",
+        cache: "no-store",
+        headers: { ...cabecalhos, ...(opcoes.headers || {}) }
+    });
+}
 
 function usuarioLogado() {
     try {
@@ -24,6 +70,19 @@ function usuarioLogado() {
 function idUsuarioLogado() {
     const usuario = usuarioLogado();
     return usuario ? Number(usuario.id || usuario.ID_USUARIO || usuario.idUsuario) : 0;
+}
+
+function perfilLogado() {
+    const usuario = usuarioLogado();
+    return usuario ? usuario.perfil : "";
+}
+
+function podeEditar() {
+    return ["Administrador", "Lider de Projeto"].includes(perfilLogado());
+}
+
+function ehMembro() {
+    return perfilLogado() === "Membro da Equipe";
 }
 
 function abrir() {
@@ -56,19 +115,7 @@ function mostrarValor(id, valor, padrao = "-") {
 }
 
 function traduzirStatus(status) {
-    const valores = {
-        "Em revisao": "Em revisão",
-        "Concluida": "Concluída"
-    };
-    return valores[status] || status || "-";
-}
-
-function valorBancoStatus(status) {
-    const valores = {
-        "Em revisão": "Em revisao",
-        "Concluída": "Concluida"
-    };
-    return valores[status] || status;
+    return ROTULOS_STATUS[status] || status || "-";
 }
 
 function traduzirCampo(campo, valor) {
@@ -80,6 +127,28 @@ function traduzirCampo(campo, valor) {
     return valor || "Não definido";
 }
 
+// Mostra só os botões e as opções de status que o perfil pode usar na demanda atual.
+function atualizarPermissoes() {
+    const status = demandaAtual.status;
+    const encerrada = ["Concluida", "Cancelada"].includes(status);
+    const responsavelLogado = Number(demandaAtual.idResponsavel) === idUsuarioLogado();
+
+    const podeMudarStatus = !encerrada && (podeEditar() || (ehMembro() && responsavelLogado));
+    botaoStatus.style.display = podeMudarStatus ? "" : "none";
+    botaoEditar.style.display = !encerrada && podeEditar() ? "" : "none";
+
+    const tabela = ehMembro() ? TRANSICOES_MEMBRO : TRANSICOES;
+    const seletor = document.getElementById("novo_status");
+    seletor.innerHTML = "";
+    [status, ...(tabela[status] || [])].forEach((valor) => {
+        const opcao = document.createElement("option");
+        opcao.value = valor;
+        opcao.textContent = ROTULOS_STATUS[valor];
+        seletor.appendChild(opcao);
+    });
+    seletor.value = status;
+}
+
 async function carregarDemanda() {
     if (!idDemanda || !/^\d+$/.test(idDemanda)) {
         alert("ID da demanda inválido.");
@@ -88,17 +157,20 @@ async function carregarDemanda() {
     }
 
     try {
-        const resposta = await fetch(`${API_URL}/demandas/${idDemanda}`, { credentials: "include" });
+        const resposta = await chamarApi(`/demandas/${idDemanda}`);
         const dados = await resposta.json();
         if (!resposta.ok) throw new Error(dados.erro || dados.error || "Demanda não encontrada.");
         demandaAtual = dados;
 
         mostrarValor("textoTitulo", dados.titulo);
+        mostrarValor("textoDescricao", dados.descricao);
         mostrarValor("textoTipo", dados.tipo === "Documentacao" ? "Documentação" : dados.tipo);
         mostrarValor("textoProjeto", dados.projeto);
         mostrarValor("textoResponsavel", dados.responsavel, "Não definido");
+        mostrarValor("textoSolicitante", dados.solicitante);
         mostrarValor("textoPrazo", formatarData(dados.prazo));
         mostrarValor("textoDataCriacao", formatarData(dados.dataCriacao));
+        mostrarValor("textoDataAtualizacao", formatarData(dados.dataAtualizacao, true));
         mostrarValor("status", traduzirStatus(dados.status));
 
         const prioridade = document.getElementById("textoPrioridade");
@@ -108,7 +180,7 @@ async function carregarDemanda() {
             prioridade.classList.add("high");
         }
 
-        document.getElementById("novo_status").value = dados.status;
+        atualizarPermissoes();
     } catch (erro) {
         console.error(erro);
         alert(erro.message || "Não foi possível carregar a demanda.");
@@ -119,7 +191,7 @@ async function carregarHistorico() {
     const timeline = document.getElementById("historicoTimeline");
     timeline.innerHTML = '<p class="mensagem-comentarios">Carregando histórico...</p>';
     try {
-        const resposta = await fetch(`${API_URL}/demandas/${idDemanda}/historico`, { credentials: "include" });
+        const resposta = await chamarApi(`/demandas/${idDemanda}/historico`);
         const dados = await resposta.json();
         if (!resposta.ok) throw new Error(dados.erro || "Não foi possível carregar o histórico.");
 
@@ -150,7 +222,7 @@ async function carregarComentarios() {
     const lista = document.getElementById("listaComentarios");
     lista.innerHTML = '<p class="mensagem-comentarios">Carregando comentários...</p>';
     try {
-        const resposta = await fetch(`${API_URL}/demandas/${idDemanda}/comentarios`, { credentials: "include" });
+        const resposta = await chamarApi(`/demandas/${idDemanda}/comentarios`);
         const dados = await resposta.json();
         if (!resposta.ok) throw new Error(dados.erro || "Não foi possível carregar os comentários.");
 
@@ -188,18 +260,15 @@ async function publicarComentario() {
     const campo = document.getElementById("textoComentario");
     const botao = document.getElementById("publicarComentario");
     const texto = campo.value.trim();
-    const idUsuario = idUsuarioLogado();
 
     if (!texto) return alert("Digite um comentário antes de publicar.");
-    if (!idUsuario) return alert("Faça login para adicionar um comentário.");
 
     botao.disabled = true;
     botao.textContent = "Publicando...";
     try {
-        const resposta = await fetch(`${API_URL}/demandas/${idDemanda}/comentarios`, {
+        const resposta = await chamarApi(`/demandas/${idDemanda}/comentarios`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ idUsuario, texto })
+            body: JSON.stringify({ texto })
         });
         const resultado = await resposta.json();
         if (!resposta.ok) throw new Error(resultado.erro || "Não foi possível publicar o comentário.");
@@ -216,22 +285,18 @@ async function publicarComentario() {
 async function salvarStatus() {
     const botao = document.getElementById("confirmar");
     const novoStatus = document.getElementById("novo_status").value;
-    const statusAntigo = demandaAtual ? demandaAtual.status : "";
-    if (statusAntigo === novoStatus) {
+    if (demandaAtual.status === novoStatus) {
         alert("Escolha um status diferente do atual.");
         fechar();
         return;
     }
-    const idUsuario = idUsuarioLogado();
-    if (!idUsuario) return alert("Faça login novamente para alterar o status.");
     if (!confirm("Tem certeza que deseja alterar o status?")) return fechar();
 
     botao.disabled = true;
     try {
-        const resposta = await fetch(`${API_URL}/demandas/${idDemanda}`, {
+        const resposta = await chamarApi(`/demandas/${idDemanda}`, {
             method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: novoStatus, idUsuario })
+            body: JSON.stringify({ status: novoStatus })
         });
         const resultado = await resposta.json();
         if (!resposta.ok) throw new Error(resultado.erro || "Não foi possível alterar o status.");
@@ -244,57 +309,143 @@ async function salvarStatus() {
     }
 }
 
-function ativarEdicao() {
-    const btnEditar = document.getElementById("botao-pri");
-    const campos = ["Titulo", "Tipo", "Projeto", "Responsavel", "Prazo"];
-    const ids = ["textoTitulo", "textoTipo", "textoProjeto", "textoResponsavel", "textoPrazo"];
+// Cria um elemento de seleção com as opções informadas
+function criarSelect(id, opcoes, valorAtual) {
+    const select = document.createElement("select");
+    select.id = id;
+    select.className = "form-select form-select-sm";
+    opcoes.forEach(([valor, rotulo]) => {
+        const opcao = document.createElement("option");
+        opcao.value = valor;
+        opcao.textContent = rotulo;
+        select.appendChild(opcao);
+    });
+    select.value = valorAtual;
+    return select;
+}
 
+// Coloca um elemento no lugar do valor exibido, sem montar HTML a partir de texto digitado
+function colocarNoCampo(idCampo, elemento) {
+    const alvo = document.getElementById(idCampo);
+    alvo.innerHTML = "";
+    alvo.appendChild(elemento);
+    return elemento;
+}
+
+async function carregarProjetosNoFormulario(select) {
+    const resposta = await chamarApi(`/projetos?idUsuario=${idUsuarioLogado()}`);
+    const projetos = await resposta.json();
+    if (!resposta.ok) throw new Error(projetos.erro || "Não foi possível carregar os projetos.");
+    select.innerHTML = "";
+    projetos.forEach((projeto) => {
+        const opcao = document.createElement("option");
+        opcao.value = projeto.id;
+        opcao.textContent = projeto.nome;
+        select.appendChild(opcao);
+    });
+}
+
+async function carregarResponsaveisNoFormulario(select, idProjeto, idAtual) {
+    select.innerHTML = "";
+    const semResponsavel = document.createElement("option");
+    semResponsavel.value = "";
+    semResponsavel.textContent = "Sem responsável";
+    select.appendChild(semResponsavel);
+    if (!idProjeto) return;
+
+    const resposta = await chamarApi(`/projetos/${idProjeto}/usuarios`);
+    const usuarios = await resposta.json();
+    if (!resposta.ok) throw new Error(usuarios.erro || "Não foi possível carregar os responsáveis.");
+    usuarios.forEach((usuario) => {
+        const opcao = document.createElement("option");
+        opcao.value = usuario.id;
+        opcao.textContent = usuario.nome;
+        select.appendChild(opcao);
+    });
+    select.value = idAtual ? String(idAtual) : "";
+}
+
+async function ativarEdicao() {
     if (!emModoEdicao) {
-        const valores = [
-            demandaAtual.titulo || "",
-            demandaAtual.tipo === "Documentacao" ? "Documentação" : demandaAtual.tipo || "",
-            demandaAtual.projeto || "",
-            demandaAtual.responsavel || "",
-            demandaAtual.prazo ? new Date(demandaAtual.prazo).toISOString().slice(0, 10) : ""
-        ];
-        ids.forEach((id, indice) => {
-            const elemento = document.getElementById(id);
-            const tipo = indice === 4 ? "date" : "text";
-            elemento.innerHTML = `<input type="${tipo}" id="input${campos[indice]}" value="${String(valores[indice]).replace(/"/g, "&quot;")}" class="form-control form-control-sm">`;
+        if (!demandaAtual) return;
+
+        const titulo = document.createElement("input");
+        titulo.type = "text";
+        titulo.id = "inputTitulo";
+        titulo.className = "form-control form-control-sm";
+        titulo.value = demandaAtual.titulo || "";
+        colocarNoCampo("textoTitulo", titulo);
+
+        const descricao = document.createElement("textarea");
+        descricao.id = "inputDescricao";
+        descricao.className = "form-control form-control-sm";
+        descricao.rows = 3;
+        descricao.value = demandaAtual.descricao || "";
+        colocarNoCampo("textoDescricao", descricao);
+
+        colocarNoCampo("textoTipo", criarSelect("inputTipo", TIPOS, demandaAtual.tipo));
+        colocarNoCampo("textoPrioridade", criarSelect("inputPrioridade", PRIORIDADES, demandaAtual.prioridade));
+
+        const selectProjeto = colocarNoCampo("textoProjeto", document.createElement("select"));
+        selectProjeto.id = "inputProjeto";
+        selectProjeto.className = "form-select form-select-sm";
+        const selectResponsavel = colocarNoCampo("textoResponsavel", document.createElement("select"));
+        selectResponsavel.id = "inputResponsavel";
+        selectResponsavel.className = "form-select form-select-sm";
+
+        const prazo = document.createElement("input");
+        prazo.type = "date";
+        prazo.id = "inputPrazo";
+        prazo.className = "form-control form-control-sm";
+        prazo.value = demandaAtual.prazo ? String(demandaAtual.prazo).slice(0, 10) : "";
+        colocarNoCampo("textoPrazo", prazo);
+
+        try {
+            await carregarProjetosNoFormulario(selectProjeto);
+            selectProjeto.value = String(demandaAtual.idProjeto);
+            await carregarResponsaveisNoFormulario(selectResponsavel, selectProjeto.value, demandaAtual.idResponsavel);
+        } catch (erro) {
+            alert(erro.message);
+        }
+        selectProjeto.addEventListener("change", () => {
+            carregarResponsaveisNoFormulario(selectResponsavel, selectProjeto.value, "").catch((erro) => alert(erro.message));
         });
-        btnEditar.textContent = "Salvar Alterações";
+
+        botaoEditar.textContent = "Salvar Alterações";
         emModoEdicao = true;
         return;
     }
 
-    const idUsuario = idUsuarioLogado();
-    if (!idUsuario) return alert("Faça login novamente para salvar alterações.");
+    const titulo = document.getElementById("inputTitulo").value.trim();
+    if (!titulo) return alert("O título não pode ficar vazio.");
 
+    const responsavel = document.getElementById("inputResponsavel").value;
     const dados = {
-        titulo: document.getElementById("inputTitulo").value.trim(),
-        tipo: document.getElementById("inputTipo").value.trim() === "Documentação" ? "Documentacao" : document.getElementById("inputTipo").value.trim(),
-        projeto: document.getElementById("inputProjeto").value.trim(),
-        responsavel: document.getElementById("inputResponsavel").value.trim(),
-        prazo: document.getElementById("inputPrazo").value,
-        idUsuario
+        titulo,
+        descricao: document.getElementById("inputDescricao").value.trim(),
+        tipo: document.getElementById("inputTipo").value,
+        prioridade: document.getElementById("inputPrioridade").value,
+        idProjeto: Number(document.getElementById("inputProjeto").value),
+        idResponsavel: responsavel === "" ? null : Number(responsavel),
+        prazo: document.getElementById("inputPrazo").value || null
     };
-    if (!dados.titulo) return alert("O título não pode ficar vazio.");
 
-    btnEditar.disabled = true;
-    fetch(`${API_URL}/demandas/${idDemanda}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(dados)
-    })
-    .then(async resposta => {
+    botaoEditar.disabled = true;
+    try {
+        const resposta = await chamarApi(`/demandas/${idDemanda}`, {
+            method: "PUT",
+            body: JSON.stringify(dados)
+        });
         const resultado = await resposta.json();
         if (!resposta.ok) throw new Error(resultado.erro || "Não foi possível salvar as alterações.");
         emModoEdicao = false;
-        btnEditar.textContent = "Editar demanda";
+        botaoEditar.textContent = "Editar demanda";
         await Promise.all([carregarDemanda(), carregarHistorico()]);
-    })
-    .catch(erro => alert(erro.message))
-    .finally(() => { btnEditar.disabled = false; });
+    } catch (erro) {
+        alert(erro.message);
+    } finally {
+        botaoEditar.disabled = false;
+    }
 }
 
 document.getElementById("botaoAdicionarComentario").addEventListener("click", abrirComentario);
