@@ -18,7 +18,9 @@ import rotasDetalhesDemanda from "./rotas/detalhesdemanda";   // Arthur Cavallar
 import { initPool, getConn, closePool } from "./db";
 
 const app = express();
-const PORTA = 3000;
+// Porta definida no .env (PORT); se ficar vazia, usa 3000.
+// Obs: o frontend chama http://localhost:3000, então mude os dois juntos.
+const PORTA = Number(process.env.PORT) || 3000;
 
 // Permite que a API receba o corpo das requisições POST em formato JSON e use o CORS
 // Permite cookies entre o Live Server local e a API local.
@@ -99,7 +101,8 @@ async function iniciarServidor() {
         // Registra o encerramento solicitado pelo ambiente.
         process.on("SIGTERM", encerrarServidor);
     } catch (erro) {
-        console.error("Falha ao iniciar o servidor:", erro);
+        // Mostra só a mensagem: o stack trace esconde o motivo (ex: .env faltando, Oracle fora da rede/VPN)
+        console.error("Falha ao iniciar o servidor:", erro instanceof Error ? erro.message : erro);
         process.exit(1);
     }
 }
@@ -120,8 +123,8 @@ async function encerrarServidor() {
 app.use("/", rotasLogin);                       // POST /login e GET /usuarios
 app.use("/dashboard", rotasDashboard);          // GET /dashboard
 app.use("/demandas", rotasListagem);            // GET /demandas (filtros, busca e ordenação)
-app.use("/demandas", rotasDemandas);            // POST /demandas
-app.use("/projetos", rotasProjetos);            // GET /projetos
+app.use("/demandas", rotasDemandas);            // POST /demandas (exige login de Administrador ou Líder)
+app.use("/projetos", rotasProjetos);            // GET /projetos e GET /projetos/:id/usuarios (exigem login)
 app.use("/demandas", rotasDetalhesDemanda);     // GET /demandas/:id e comentários
 
 // Qualquer rota que não existir responde 404 em JSON
