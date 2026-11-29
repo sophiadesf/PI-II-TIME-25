@@ -27,9 +27,25 @@ const connectString = `${ORACLE_HOST}:${ORACLE_PORT}/${ORACLE_SERVICE}`;
 // Faz as consultas devolverem objetos ({ NOME: "Ana" }) em vez de listas ([ "Ana" ])
 oracledb.outFormat = oracledb.OUT_FORMAT_OBJECT;
 
+// Confere se o .env tem tudo o que a conexão precisa.
+// Sem isso, o oracledb só diz "NJS-101: no credentials specified", que não explica o que fazer.
+function conferirConfiguracao() {
+  const obrigatorias = ["ORACLE_HOST", "ORACLE_PORT", "ORACLE_SERVICE", "ORACLE_USER", "ORACLE_PASSWORD"];
+  const faltando = obrigatorias.filter((nome) => !process.env[nome]);
+
+  if (faltando.length > 0) {
+    throw new Error(
+      `Configuração do banco incompleta. Falta preencher no arquivo Codigo/backend/.env: ${faltando.join(", ")}.\n` +
+      `Se o .env não existe, copie o .env.example, renomeie a cópia para .env e preencha com o usuário e a senha do seu schema Oracle.`
+    );
+  }
+}
+
 // Cria o pool: um grupo de conexões abertas que as rotas reaproveitam
 // (chamado uma única vez, quando o servidor liga)
 export async function initPool() {
+  conferirConfiguracao();
+
   await oracledb.createPool({
     user: ORACLE_USER,
     password: ORACLE_PASSWORD,

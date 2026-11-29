@@ -2,11 +2,22 @@
     Rotas de cadastro de demandas
 
     Autor: Pedro Tafner
+
+    Regras do Documento de Visão aplicadas aqui:
+    - item 2.1: só Administrador e Líder de Projeto criam demandas, e o Líder
+      só nos projetos aos quais está vinculado;
+    - item 2.2.3: toda demanda nasce com o status "Aberta";
+    - item 2.2.5: responsável e prazo são opcionais, as datas são do servidor
+      e o prazo não pode cair em feriado nacional (API externa).
+
+    O solicitante é sempre o usuário da sessão (cookie de login). A rota ignora
+    qualquer id de usuário enviado no corpo, para ninguém cadastrar em nome de outro.
 */
 
 import { Router, Request, Response } from "express";
 import oracledb from "oracledb";
 import { getConn } from "../db";
+import { exigirLogin, UsuarioSessao } from "../autenticacao";
 import { buscarFeriado, ErroApiFeriados } from "../feriados";
 
 const rotasDemandas = Router();
@@ -14,10 +25,22 @@ const rotasDemandas = Router();
 // Perfis gravados no banco (SEM acento, por causa da regra CHECK da tabela USUARIOS)
 const PERFIL_ADMINISTRADOR = "Administrador";
 const PERFIL_LIDER = "Lider de Projeto";
+const PERFIS_QUE_CADASTRAM = [PERFIL_ADMINISTRADOR, PERFIL_LIDER];
 
 // Valores aceitos pelo banco (SEM acento, por causa das regras CHECK da tabela DEMANDAS)
 const tiposValidos = ["Tarefa", "Defeito", "Melhoria", "Documentacao"];
 const prioridadesValidas = ["Critica", "Alta", "Media", "Baixa"];
+
+// Tamanho máximo dos textos (o mesmo das colunas da tabela DEMANDAS)
+const TAMANHO_MAXIMO_TITULO = 150;
+const TAMANHO_MAXIMO_DESCRICAO = 2000;
+
+// Erro de validação ligado a um campo do formulário.
+// O frontend usa o "campo" para marcar em vermelho o campo certo.
+interface ErroCampo {
+    campo: string;
+    mensagem: string;
+}
 
 // Tira os acentos de um texto ("Crítica" vira "Critica")
 // Assim a API aceita o valor com ou sem acento, mas grava sempre do jeito que o banco aceita
@@ -53,21 +76,13 @@ function converterId(valor: any): number | null {
 
 // Verifica se o prazo está no formato AAAA-MM-DD e se é uma data que existe
 function prazoValido(prazo: any): boolean {
-    if (typeof prazo !== "string") {
+    if (typeof prazo !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(prazo)) {
         return false;
     }
 
-    const partes = prazo.split("-");
+    const [ano, mes, dia] = prazo.split("-").map(Number);
 
-    if (partes.length !== 3 || partes[0].length !== 4 || partes[1].length !== 2 || partes[2].length !== 2) {
-        return false;
-    }
-
-    const ano = Number(partes[0]);
-    const mes = Number(partes[1]);
-    const dia = Number(partes[2]);
-
-    // Se a data não existir, o JavaScript passa para o mês seguinte
+    // Se a data não existir (ex: 31/02), o JavaScript passa para o mês seguinte
     const data = new Date(ano, mes - 1, dia);
 
     return data.getFullYear() === ano && data.getMonth() === mes - 1 && data.getDate() === dia;
@@ -83,7 +98,17 @@ function dataDeHoje(): string {
 }
 
 // POST /demandas - cadastra uma nova demanda no banco de dados
-rotasDemandas.post("/", async (req: Request, res: Response) => {
+// exigirLogin confere a sessão no banco e coloca o usuário em res.locals.usuario
+rotasDemandas.post("/", exigirLogin, async (req: Request, res: Response) => {
+    const usuario: UsuarioSessao = res.locals.usuario;
+
+    // Membro da Equipe não cadastra demandas (item 2.1.3).
+    // Essa verificação vem antes das outras para não revelar nada a quem não pode cadastrar.
+    if (!PERFIS_QUE_CADASTRAM.includes(usuario.perfil)) {
+        res.status(403).json({ erro: "Seu perfil não tem permissão para cadastrar demandas. Apenas Administradores e Líderes de Projeto podem cadastrar." });
+        return;
+    }
+
     // Se a requisição vier sem corpo, usa um objeto vazio para não dar erro
     const corpo = req.body || {};
 
@@ -95,33 +120,32 @@ rotasDemandas.post("/", async (req: Request, res: Response) => {
 
     const idProjeto = converterId(corpo.idProjeto);
     const idResponsavel = converterId(corpo.idResponsavel);
-    const idSolicitante = converterId(corpo.idSolicitante);
 
-    const erros: string[] = [];
+    const erros: ErroCampo[] = [];
 
     // ---------- 1ª parte: validações que não precisam do banco ----------
 
     //Validar Título
     if (!textoPreenchido(titulo)) {
-        erros.push("Escreva o título da demanda.");
-    } else if (titulo.trim().length > 150) {
-        erros.push("O título pode ter no máximo 150 caracteres.");
+        erros.push({ campo: "titulo", mensagem: "Escreva o título da demanda." });
+    } else if (titulo.trim().length > TAMANHO_MAXIMO_TITULO) {
+        erros.push({ campo: "titulo", mensagem: `O título pode ter no máximo ${TAMANHO_MAXIMO_TITULO} caracteres.` });
     }
 
     //Validar Descrição
     if (!textoPreenchido(descricao)) {
-        erros.push("Escreva a descrição da demanda.");
-    } else if (descricao.trim().length > 2000) {
-        erros.push("A descrição pode ter no máximo 2000 caracteres.");
+        erros.push({ campo: "descricao", mensagem: "Escreva a descrição da demanda." });
+    } else if (descricao.trim().length > TAMANHO_MAXIMO_DESCRICAO) {
+        erros.push({ campo: "descricao", mensagem: `A descrição pode ter no máximo ${TAMANHO_MAXIMO_DESCRICAO} caracteres.` });
     }
 
     //Validar Tipo
     let tipoFinal = "";
 
     if (!textoPreenchido(tipo)) {
-        erros.push("Escolha o tipo da demanda.");
+        erros.push({ campo: "tipo", mensagem: "Escolha o tipo da demanda." });
     } else if (!tiposValidos.includes(tirarAcentos(tipo))) {
-        erros.push("Tipo inválido. Use: Tarefa, Defeito, Melhoria ou Documentação.");
+        erros.push({ campo: "tipo", mensagem: "Tipo inválido. Use: Tarefa, Defeito, Melhoria ou Documentação." });
     } else {
         tipoFinal = tirarAcentos(tipo);
     }
@@ -130,30 +154,23 @@ rotasDemandas.post("/", async (req: Request, res: Response) => {
     let prioridadeFinal = "";
 
     if (!textoPreenchido(prioridade)) {
-        erros.push("Escolha a prioridade da demanda.");
+        erros.push({ campo: "prioridade", mensagem: "Escolha a prioridade da demanda." });
     } else if (!prioridadesValidas.includes(tirarAcentos(prioridade))) {
-        erros.push("Prioridade inválida. Use: Crítica, Alta, Média ou Baixa.");
+        erros.push({ campo: "prioridade", mensagem: "Prioridade inválida. Use: Crítica, Alta, Média ou Baixa." });
     } else {
         prioridadeFinal = tirarAcentos(prioridade);
     }
 
-    //Validar Projeto (obrigatório)
+    //Validar Projeto (obrigatório, item 2.2)
     if (!foiInformado(corpo.idProjeto)) {
-        erros.push("Escolha o projeto ao qual se refere essa demanda.");
+        erros.push({ campo: "projeto", mensagem: "Escolha o projeto ao qual se refere essa demanda." });
     } else if (idProjeto === null) {
-        erros.push("O projeto deve ser informado pelo seu número (id).");
+        erros.push({ campo: "projeto", mensagem: "O projeto deve ser informado pelo seu número (id)." });
     }
 
     //Validar Responsável (pode ficar em branco)
     if (foiInformado(corpo.idResponsavel) && idResponsavel === null) {
-        erros.push("O responsável deve ser informado pelo seu número (id).");
-    }
-
-    //Validar Solicitante (quem está cadastrando a demanda, vem do usuário logado)
-    if (!foiInformado(corpo.idSolicitante)) {
-        erros.push("Informe o solicitante da demanda (faça login para cadastrar).");
-    } else if (idSolicitante === null) {
-        erros.push("O solicitante deve ser informado pelo seu número (id).");
+        erros.push({ campo: "responsavel", mensagem: "O responsável deve ser informado pelo seu número (id)." });
     }
 
     //Validar Prazo de Finalização (pode ficar em branco)
@@ -161,9 +178,9 @@ rotasDemandas.post("/", async (req: Request, res: Response) => {
 
     if (foiInformado(prazo)) {
         if (!prazoValido(prazo)) {
-            erros.push("Prazo inválido. Use o formato AAAA-MM-DD com uma data que exista.");
+            erros.push({ campo: "prazo", mensagem: "Prazo inválido. Use o formato AAAA-MM-DD com uma data que exista." });
         } else if (prazo < dataDeHoje()) {
-            erros.push("O prazo de finalização não pode ser uma data que já passou.");
+            erros.push({ campo: "prazo", mensagem: "O prazo de finalização não pode ser uma data que já passou." });
         } else {
             prazoFinal = prazo;
         }
@@ -182,7 +199,7 @@ rotasDemandas.post("/", async (req: Request, res: Response) => {
 
             if (feriado !== null) {
                 res.status(400).json({
-                    erros: [`O prazo de finalização não pode ser em um feriado nacional (${feriado}). Escolha outra data.`]
+                    erros: [{ campo: "prazo", mensagem: `O prazo de finalização não pode ser em um feriado nacional (${feriado}). Escolha outra data.` }]
                 });
                 return;
             }
@@ -207,25 +224,6 @@ rotasDemandas.post("/", async (req: Request, res: Response) => {
         // Pega uma conexão emprestada do pool
         conexao = await getConn();
 
-        //Validar se o solicitante existe, está ativo e tem permissão para cadastrar demandas
-        const solicitante = await conexao.execute<{ PERFIL: string }>(
-            `SELECT PERFIL FROM USUARIOS WHERE ID_USUARIO = :id AND ATIVO = 'S'`,
-            { id: idSolicitante }
-        );
-
-        if (!solicitante.rows || solicitante.rows.length === 0) {
-            res.status(401).json({ erro: "Usuário não encontrado. Faça login novamente para cadastrar a demanda." });
-            return;
-        }
-
-        const perfil = solicitante.rows[0].PERFIL;
-
-        // Pelo Documento de Visão (item 2.1), só Administrador e Líder de Projeto criam demandas
-        if (perfil !== PERFIL_ADMINISTRADOR && perfil !== PERFIL_LIDER) {
-            res.status(403).json({ erro: "Seu perfil não tem permissão para cadastrar demandas. Apenas Administradores e Líderes de Projeto podem cadastrar." });
-            return;
-        }
-
         //Validar se o projeto existe e está ativo
         const projeto = await conexao.execute(
             `SELECT ID_PROJETO FROM PROJETOS WHERE ID_PROJETO = :id AND ATIVO = 'S'`,
@@ -233,15 +231,15 @@ rotasDemandas.post("/", async (req: Request, res: Response) => {
         );
 
         if (!projeto.rows || projeto.rows.length === 0) {
-            res.status(400).json({ erros: ["O projeto informado não existe."] });
+            res.status(400).json({ erros: [{ campo: "projeto", mensagem: "O projeto informado não existe." }] });
             return;
         }
 
         // O Líder de Projeto só pode cadastrar demandas nos projetos aos quais está vinculado
-        if (perfil === PERFIL_LIDER) {
+        if (usuario.perfil === PERFIL_LIDER) {
             const vinculado = await conexao.execute(
                 `SELECT ID_USUARIO FROM PROJETO_USUARIO WHERE ID_PROJETO = :idProjeto AND ID_USUARIO = :idUsuario`,
-                { idProjeto: idProjeto, idUsuario: idSolicitante }
+                { idProjeto: idProjeto, idUsuario: usuario.id }
             );
 
             if (!vinculado.rows || vinculado.rows.length === 0) {
@@ -250,43 +248,32 @@ rotasDemandas.post("/", async (req: Request, res: Response) => {
             }
         }
 
-        //Validar se o responsável existe e participa do projeto
+        //Validar se o responsável existe, está ativo e participa do projeto (uma consulta só)
         if (idResponsavel !== null) {
-            const responsavel = await conexao.execute(
-                `SELECT ID_USUARIO FROM USUARIOS WHERE ID_USUARIO = :id AND ATIVO = 'S'`,
-                { id: idResponsavel }
+            const participa = await conexao.execute(
+                `SELECT U.ID_USUARIO
+                   FROM USUARIOS U
+                   JOIN PROJETO_USUARIO PU ON PU.ID_USUARIO = U.ID_USUARIO
+                  WHERE U.ID_USUARIO = :idUsuario
+                    AND U.ATIVO = 'S'
+                    AND PU.ID_PROJETO = :idProjeto`,
+                { idProjeto: idProjeto, idUsuario: idResponsavel }
             );
 
-            if (!responsavel.rows || responsavel.rows.length === 0) {
-                erros.push("O responsável informado não existe.");
-            } else {
-                const participa = await conexao.execute(
-                    `SELECT ID_USUARIO FROM PROJETO_USUARIO WHERE ID_PROJETO = :idProjeto AND ID_USUARIO = :idUsuario`,
-                    { idProjeto: idProjeto, idUsuario: idResponsavel }
-                );
-
-                if (!participa.rows || participa.rows.length === 0) {
-                    erros.push("O responsável informado não participa desse projeto.");
-                }
+            if (!participa.rows || participa.rows.length === 0) {
+                res.status(400).json({ erros: [{ campo: "responsavel", mensagem: "O responsável informado não existe ou não participa desse projeto." }] });
+                return;
             }
         }
 
-        if (erros.length > 0) {
-            res.status(400).json({ erros: erros });
-            return;
-        }
-
-        // Status e datas são sempre definidos pelo servidor,
-        // mesmo que a requisição envie outros valores
-        const agora = new Date();
-
-        // Cadastra a demanda. O ID não é informado: o banco gera sozinho e
-        // devolve o número gerado no "RETURNING ... INTO :idNovo"
+        // Status e datas são sempre definidos pelo servidor, mesmo que a requisição envie
+        // outros valores. SYSDATE usa o relógio do banco, o mesmo usado pelo dashboard.
+        // O ID não é informado: o banco gera sozinho e devolve no "RETURNING ... INTO :idNovo"
         const cadastro = await conexao.execute(
             `INSERT INTO DEMANDAS (TITULO, DESCRICAO, TIPO, PRIORIDADE, STATUS, ID_PROJETO, ID_SOLICITANTE,
                                    ID_RESPONSAVEL, PRAZO_FINALIZACAO, DATA_CRIACAO, DATA_ATUALIZACAO)
              VALUES (:titulo, :descricao, :tipo, :prioridade, 'Aberta', :idProjeto, :idSolicitante,
-                     :idResponsavel, TO_DATE(:prazo, 'YYYY-MM-DD'), :dataCriacao, :dataAtualizacao)
+                     :idResponsavel, TO_DATE(:prazo, 'YYYY-MM-DD'), SYSDATE, SYSDATE)
              RETURNING ID_DEMANDA INTO :idNovo`,
             {
                 titulo: titulo.trim(),
@@ -294,11 +281,9 @@ rotasDemandas.post("/", async (req: Request, res: Response) => {
                 tipo: tipoFinal,
                 prioridade: prioridadeFinal,
                 idProjeto: idProjeto,
-                idSolicitante: idSolicitante,
+                idSolicitante: usuario.id,
                 idResponsavel: idResponsavel,
                 prazo: prazoFinal,
-                dataCriacao: agora,
-                dataAtualizacao: agora,
                 idNovo: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER }
             },
             { autoCommit: true } // Salva de vez no banco (COMMIT)
@@ -315,7 +300,8 @@ rotasDemandas.post("/", async (req: Request, res: Response) => {
                     D.ID_SOLICITANTE AS "idSolicitante", S.NOME AS "nomeSolicitante",
                     D.ID_RESPONSAVEL AS "idResponsavel", R.NOME AS "nomeResponsavel",
                     TO_CHAR(D.PRAZO_FINALIZACAO, 'YYYY-MM-DD') AS "prazo",
-                    D.DATA_CRIACAO AS "dataCriacao", D.DATA_ATUALIZACAO AS "dataAtualizacao"
+                    TO_CHAR(D.DATA_CRIACAO, 'YYYY-MM-DD"T"HH24:MI:SS') AS "dataCriacao",
+                    TO_CHAR(D.DATA_ATUALIZACAO, 'YYYY-MM-DD"T"HH24:MI:SS') AS "dataAtualizacao"
                FROM DEMANDAS D
                JOIN PROJETOS P ON P.ID_PROJETO = D.ID_PROJETO
                JOIN USUARIOS S ON S.ID_USUARIO = D.ID_SOLICITANTE
@@ -324,7 +310,7 @@ rotasDemandas.post("/", async (req: Request, res: Response) => {
             { id: idNovaDemanda }
         );
 
-        res.status(201).json(novaDemanda.rows ? novaDemanda.rows[0] : { id: idNovaDemanda });
+        res.status(201).json(novaDemanda.rows && novaDemanda.rows.length > 0 ? novaDemanda.rows[0] : { id: idNovaDemanda });
     } catch (erro) {
         console.error("Erro ao cadastrar demanda:", erro);
         res.status(500).json({ erro: "Erro ao cadastrar a demanda no banco de dados." });
