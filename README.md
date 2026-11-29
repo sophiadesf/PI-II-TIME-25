@@ -1,74 +1,73 @@
-# 🚀 Sistema de Acompanhamento de Demandas de Desenvolvimento
----
-  Projeto Integrador II • Engenharia de Software • 2º Semestre de 2026
----
+<!--
+    README do repositório PI-II-TIME-25
+    Autora: Sophia de Souza Fabri
+    Revisão: Pedro Tafner
+-->
 
-## 👥 Integrantes (Grupo 25)
+# Sistema de Acompanhamento de Demandas de Desenvolvimento
 
-- **Arthur Cavallaro Paioli**
-- **João Felipe Bodo Pinheiro**
-- **Pedro Henrique Tafner Reck**
-- **Sophia Dalla Bernardina Lopes**
-- **Sophia de Souza Fabri**
+Projeto Integrador II do curso de Engenharia de Software da PUC-Campinas, 2º semestre de 2026, grupo 25. Orientadora: Profa. Dra. Renata Arantes.
 
----
+O sistema registra e acompanha as demandas de equipes de desenvolvimento (tarefas, defeitos, melhorias e documentação). Cada demanda pertence a um projeto, tem tipo, prioridade, status, responsável e prazo, e o que cada usuário pode fazer depende do perfil dele: Administrador, Líder de Projeto ou Membro da Equipe.
 
-## 🏫 Dados Acadêmicos
+## Equipe
 
-- **Curso:** Engenharia de Software
-- **Projeto Integrador:** II
-- **Semestre / Ano:** 2º Semestre / 2026
-- **Professora Orientadora:** Renata Arantes
+| Integrante | Parte principal |
+|---|---|
+| Arthur Cavallaro Paioli | Detalhes da demanda, comentários e histórico |
+| João Felipe Bodo Pinheiro | Listagem de demandas, filtros, busca e sessão |
+| Pedro Henrique Tafner Reck | Servidor, conexão com o Oracle, cadastro de demandas e API de feriados |
+| Sophia Dalla Bernardina Lopes | Dashboard, layout, menu e barra superior |
+| Sophia de Souza Fabri | Login, cadastro de usuário e recuperação de senha |
 
----
+O autor de cada arquivo está indicado no topo dele.
 
-## 💡 Sobre o Projeto
+## Tecnologias
 
-O **Sistema de Acompanhamento de Demandas de Desenvolvimento** é uma aplicação voltada para o registro, gerenciamento e acompanhamento de demandas de equipes de desenvolvimento (como tarefas, defeitos, melhorias e documentação). 
+- Frontend: HTML5, CSS3, JavaScript e Bootstrap 5.3
+- Backend: Node.js (LTS) com TypeScript e Express 5
+- Banco de dados: Oracle, acessado pelo driver `oracledb`
+- Sessão e senhas: `express-session` (cookie de sessão) e `bcryptjs` (hash das senhas)
+- Prazo de finalização: a [BrasilAPI](https://brasilapi.com.br/docs#tag/Feriados-Nacionais) informa os feriados nacionais, e o sistema recusa prazos que caem em um deles
 
-Nesta etapa do projeto, a aplicação conta com:
-- **Frontend** estruturado em telas interativas utilizando tecnologias web padrão.
-- **Backend (API REST)** desenvolvido em Node.js com TypeScript para gerenciamento das regras de negócio.
-- **Persistência:** as principais rotas utilizam Oracle Database; parte das rotas de comentários ainda utiliza dados de teste em memória.
-
----
-
-## 🛠️ Tecnologias
-
-As seguintes ferramentas e tecnologias foram utilizadas no desenvolvimento do projeto:
-
-- **Frontend:** HTML5, CSS, JavaScript
-- **Backend:** 
-  - Node.js (Ambiente de execução JavaScript)
-  - Express (Framework web)
-  - TypeScript (Superset JavaScript tipado)
-  - Oracle Database (driver oracledb)
-  - express-session e bcryptjs (autenticação e sessões, Aula 11)
-- **Ferramentas de Apoio:** Git, GitHub, tsc-watch
-
----
-
-## 📂 Estrutura do Repositório
+## Estrutura do repositório
 
 ```text
 PI-II-TIME-25/
 ├── Codigo/
-│   ├── frontend/        # Telas HTML, css/ e js/
-│   └── backend/         # API Node.js + TypeScript
-│       ├── src/         # Código-fonte, rotas e conexão Oracle
-│       ├── .env.example # Modelo de configuração do banco
-│       ├── package.json
-│       └── tsconfig.json
-├── Documentos/          # Modelo e scripts SQL
+│   ├── backend/            API em Node.js + TypeScript
+│   │   ├── src/
+│   │   │   ├── index.ts        inicia o servidor e registra as rotas
+│   │   │   ├── db.ts           pool de conexões com o Oracle
+│   │   │   ├── autenticacao.ts sessão e middleware exigirLogin
+│   │   │   ├── feriados.ts     consulta à BrasilAPI
+│   │   │   └── rotas/          uma rota por funcionalidade
+│   │   ├── .env.example    modelo das configurações do banco
+│   │   ├── package.json
+│   │   └── tsconfig.json
+│   └── frontend/           páginas HTML, css/ e js/
+├── Documentos/
+│   ├── script.sql          criação das tabelas
+│   ├── dados.sql           dados de teste
+│   └── brModelo.jpeg       modelo do banco
 └── README.md
 ```
 
 ## Como executar
 
-1. Instale o Node.js LTS e conecte-se à rede/VPN da PUC para acessar o Oracle, se necessário.
-2. Na pasta `Codigo/backend`, confira o arquivo `.env`. Se não existir, copie `.env.example` para `.env` e preencha as credenciais do seu schema. Não publique o `.env` no GitHub.
-3. Caso o banco ainda não esteja preparado, execute `Documentos/script.sql` e depois `Documentos/dados.sql` no schema correto. Não repita os scripts em um banco já inicializado sem verificar os dados existentes.
-4. A partir da raiz do repositório, execute:
+Você vai precisar do Node.js na versão LTS, do VS Code com a extensão Live Server e de acesso ao Oracle da PUC (pela rede da universidade ou pela VPN).
+
+### 1. Banco de dados
+
+Num schema vazio, execute `Documentos/script.sql` e depois `Documentos/dados.sql`. Se o banco já estiver preparado, pule este passo: rodar os scripts de novo duplica ou quebra os dados.
+
+### 2. Configuração
+
+Em `Codigo/backend`, copie o `.env.example` para um arquivo `.env` e preencha `ORACLE_USER` e `ORACLE_PASSWORD` com o usuário e a senha do seu schema. O `.env` está no `.gitignore` e não deve ir para o GitHub.
+
+`SESSION_SECRET` é opcional. Se ficar vazio, o servidor gera um segredo novo a cada vez que liga, e todo mundo precisa fazer login de novo depois de reiniciar a API.
+
+### 3. API
 
 ```bash
 cd Codigo/backend
@@ -76,18 +75,60 @@ npm ci
 npm start
 ```
 
-A API fica na porta 3000. Teste `http://localhost:3000/` e `http://localhost:3000/banco`.
+O `npm start` compila o TypeScript para a pasta `lib/` e sobe a API na porta 3000. Para conferir, abra `http://localhost:3000/` (resposta da API) e `http://localhost:3000/banco` (data e hora lidas do Oracle).
 
-5. Abra `Codigo/frontend/login.html` com a extensão Live Server do VS Code. Se o Live Server estiver aberto na raiz do repositório, o endereço padrão será `http://localhost:5500/Codigo/frontend/login.html`. Se estiver aberto diretamente na pasta `frontend`, será `http://localhost:5500/login.html`. Ajuste a porta conforme o Live Server.
+### 4. Frontend
 
-O frontend é servido pelo Live Server; o Express na porta 3000 disponibiliza somente a API. Use o mesmo hostname `localhost` nas duas origens para manter os cookies da sessão compatíveis. Se o Live Server abrir `127.0.0.1`, a página redireciona para `localhost` na mesma porta. Não abra o HTML diretamente (`file://`), pois o navegador pode bloquear as requisições e os componentes HTML. Faça login novamente após reiniciar o backend.
+No VS Code, abra `Codigo/frontend/login.html` com o Live Server. Se o Live Server estiver aberto na raiz do repositório, o endereço será `http://localhost:5500/Codigo/frontend/login.html`.
 
-A pasta `backend/lib` é gerada automaticamente pelo TypeScript; `node_modules` é instalado pelo npm. Nenhuma dessas pastas deve ser versionada.
+Três cuidados:
 
-## Autenticação e listagem
+- Não abra o HTML direto pelo explorador de arquivos (`file://`). A sessão funciona por cookie, e o navegador só envia o cookie quando a página vem de um servidor HTTP.
+- O frontend e a API precisam usar o mesmo nome de host, `localhost`. Se o Live Server abrir em `127.0.0.1`, a página troca sozinha para `localhost`.
+- A porta 3000 é da API. O frontend chama `http://localhost:3000` direto, então, se mudar a porta no `.env`, mude também nos arquivos de `js/`.
 
-Após atualizar os arquivos, execute `npm i` em `Codigo/backend` antes de reiniciar. O login usa `express-session` e `bcryptjs`. Na primeira autenticação válida de uma conta antiga, sua senha em texto é convertida para hash na coluna `USUARIOS.SENHA` (que já comporta esse formato). Isso altera o registro no banco; versões antigas que comparam senha em texto não conseguem autenticar essa conta depois da conversão. Faça backup e alinhe a atualização do backend com a equipe antes de testar no banco compartilhado. A criação de contas pela API exige sessão de administrador e usa o perfil Membro da Equipe; a tela de autocadastro ainda não foi adaptada a essa regra.
+## Usuários de teste
 
-A configuração opcional `SESSION_SECRET` pode ser definida no `.env` local com uma string aleatória de pelo menos 32 caracteres. A sessão em memória expira em 30 minutos e é perdida quando o servidor reinicia. O frontend precisa ser servido por HTTP (Live Server), com hostname localhost; a abertura direta por `file://` não é compatível com a sessão por cookies da Aula 11.
+Criados pelo `dados.sql`:
 
-A listagem exibe projeto, responsável e datas, além das demais informações obrigatórias, e permite ordenar por título, prioridade, data de criação, prazo ou status. Os filtros podem ser usados individualmente ou em conjunto. A API continua separada do frontend.
+| Perfil | E-mail | Senha |
+|---|---|---|
+| Administrador | ana@empresa.com | Admin@123 |
+| Líder de Projeto | bruno@empresa.com | Lider@123 |
+| Líder de Projeto | diego@empresa.com | Lider@123 |
+| Membro da Equipe | carla@empresa.com | Membro@123 |
+| Membro da Equipe | carlos@empresa.com | Membro@123 |
+| Membro da Equipe | fernanda@empresa.com | Membro@123 |
+
+O `dados.sql` grava as senhas em texto. No primeiro login de cada conta, a API troca a senha gravada pelo hash bcrypt. Depois disso, versões antigas do backend, que comparavam o texto da senha, não conseguem mais autenticar essa conta. Avise a equipe antes de testar num banco compartilhado.
+
+## Permissões por perfil
+
+A API confere o login e o perfil em cada requisição, usando o usuário da sessão. Ela nunca usa um id de usuário enviado pelo navegador.
+
+| Ação | Administrador | Líder de Projeto | Membro da Equipe |
+|---|---|---|---|
+| Ver projetos e demandas | todos | dos projetos em que está vinculado | dos projetos em que está vinculado e as atribuídas a ele |
+| Cadastrar demanda | sim | só nos projetos dele | não |
+| Editar, atribuir responsável, mudar prioridade | sim | só nos projetos dele | não |
+| Mudar status | todas as transições | todas as transições | Aberta → Em andamento e Em andamento → Em revisão, só nas demandas dele |
+| Cancelar | sim | sim | não |
+| Comentar e ver histórico | sim | sim | sim |
+
+Demandas não são apagadas do banco. Quando uma não é mais necessária, ela passa para o status Cancelada, e o histórico continua guardado.
+
+## Rotas da API
+
+| Método e rota | O que faz |
+|---|---|
+| `POST /login` e `POST /logout` | abre e encerra a sessão |
+| `GET /sessao` | devolve o usuário logado |
+| `GET /dashboard?periodo=7, 30 ou 90` | indicadores do dashboard |
+| `GET /demandas` | lista as demandas, com filtros (`status`, `prioridade`, `tipo`), busca (`busca`) e ordenação (`ordenar`) |
+| `POST /demandas` | cadastra uma demanda (Administrador ou Líder) |
+| `GET /demandas/:id` | detalhes de uma demanda |
+| `GET` e `POST /demandas/:id/comentarios` | lista e registra comentários |
+| `GET /projetos` | projetos que o usuário logado pode ver |
+| `GET /projetos/:id/usuarios` | participantes de um projeto, para escolher o responsável |
+
+As rotas de listagem, cadastro e detalhes de demandas e as de projetos respondem 401 quando não há login. `GET /` e `GET /banco` são públicas e servem só para testar se a API e o banco estão no ar.

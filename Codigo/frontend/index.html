@@ -10,11 +10,11 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
         <title>Dashboard</title>
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
         <link rel="stylesheet" href="css/style.css">
         <script src="js/layout.js"></script>
         <script src="js/dashboard.js" defer></script>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
         
         <!-- Tipografia definida - Plus Jakarta Sans -->
         <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -109,20 +109,22 @@
                                 <p>Últimas demandas cadastradas no sistema</p>
                             </div>
                         </div>
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>ID</th>
-                                    <th>Título</th>
-                                    <th>Responsável</th>
-                                    <th>Status</th>
-                                    <th>Prioridade</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tabelaRecentes">
-                                <!-- Os registros serão carregados pela API -->
-                            </tbody>
-                        </table>
+                        <div class="table-responsive-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Título</th>
+                                        <th>Responsável</th>
+                                        <th>Status</th>
+                                        <th>Prioridade</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabelaRecentes">
+                                    <!-- Os registros serão carregados pela API -->
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             </div>

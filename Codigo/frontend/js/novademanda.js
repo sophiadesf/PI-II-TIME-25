@@ -4,6 +4,9 @@
  *
  * Autor: Pedro Tafner
  *
+ * Quem está logado é descoberto pela sessão no servidor (verificarAutenticacao, do layout.js),
+ * não pelo localStorage. A API confere login e perfil de novo em cada requisição;
+ * as verificações daqui servem só para mostrar a tela certa ao usuário.
  */
 
 // Endereço da API (servidor Node.js)
@@ -29,51 +32,37 @@ const campoProjeto = document.querySelector("#projeto");
 const campoResponsavel = document.querySelector("#responsavel");
 const campoPrazo = document.querySelector("#prazo");
 
-
-const erroTitulo = document.querySelector("#erroTitulo");
-const erroDescricao = document.querySelector("#erroDescricao");
-const erroTipo = document.querySelector("#erroTipo");
-const erroPrioridade = document.querySelector("#erroPrioridade");
-const erroProjeto = document.querySelector("#erroProjeto");
-const erroResponsavel = document.querySelector("#erroResponsavel");
-const erroPrazo = document.querySelector("#erroPrazo");
-
-
 const painelResultado = document.querySelector("#painelResultado");
 const mensagemResultado = document.querySelector("#mensagemResultado");
 
-const camposComErro = [
-    campoTitulo,
-    campoDescricao,
-    campoTipo,
-    campoPrioridade,
-    campoProjeto,
-    campoResponsavel,
-    campoPrazo
-];
+// Liga o nome do campo usado pela API ao campo e à mensagem de erro da tela.
+// Assim o erro devolvido pela API ({ campo: "prazo", ... }) marca o campo certo.
+const campos = {
+    titulo:      { campo: campoTitulo,      erro: document.querySelector("#erroTitulo") },
+    descricao:   { campo: campoDescricao,   erro: document.querySelector("#erroDescricao") },
+    tipo:        { campo: campoTipo,        erro: document.querySelector("#erroTipo") },
+    prioridade:  { campo: campoPrioridade,  erro: document.querySelector("#erroPrioridade") },
+    projeto:     { campo: campoProjeto,     erro: document.querySelector("#erroProjeto") },
+    responsavel: { campo: campoResponsavel, erro: document.querySelector("#erroResponsavel") },
+    prazo:       { campo: campoPrazo,       erro: document.querySelector("#erroPrazo") }
+};
 
-const mensagensDeErro = [
-    erroTitulo,
-    erroDescricao,
-    erroTipo,
-    erroPrioridade,
-    erroProjeto,
-    erroResponsavel,
-    erroPrazo
-];
+// Marca o campo em vermelho e escreve a mensagem embaixo dele
+function mostrarErro(nomeCampo, mensagem) {
+    const item = campos[nomeCampo];
 
-function mostrarErro(campo, elementoErro, mensagem) {
-    campo.classList.add("is-invalid");
-    elementoErro.innerText = mensagem;
+    if (!item) {
+        return;
+    }
+
+    item.campo.classList.add("is-invalid");
+    item.erro.innerText = mensagem;
 }
 
 function limparErros() {
-    camposComErro.forEach(function (campo) {
-        campo.classList.remove("is-invalid");
-    });
-
-    mensagensDeErro.forEach(function (elementoErro) {
-        elementoErro.innerText = "";
+    Object.values(campos).forEach(function (item) {
+        item.campo.classList.remove("is-invalid");
+        item.erro.innerText = "";
     });
 
     painelResultado.classList.add("d-none");
@@ -108,10 +97,17 @@ function mostrarSucesso(demanda) {
     mostrarResultado(true, `Demanda nº ${demanda.id} cadastrada com sucesso no projeto ${demanda.nomeProjeto}! `);
 
     const link = document.createElement("a");
-    link.href = `detalhesdemanda.html?id=${demanda.id}`;
+    link.href = `detalhesdemanda.html?id=${encodeURIComponent(demanda.id)}`;
     link.className = "alert-link";
     link.textContent = "Ver detalhes da demanda";
     mensagemResultado.appendChild(link);
+}
+
+// Esconde o formulário e explica por que o usuário não pode cadastrar
+function bloquearFormulario(mensagem) {
+    formulario.classList.add("d-none");
+    avisoPermissao.textContent = mensagem;
+    avisoPermissao.classList.remove("d-none");
 }
 
 // Coloca as opções em um select (lista de { id, nome })
@@ -131,27 +127,9 @@ function preencherSelect(select, opcoes, textoPrimeiraOpcao) {
     });
 }
 
-// Pega o usuário que fez login (guardado pela tela de login no localStorage)
-// Devolve o objeto do usuário ({ id, nome, perfil, ... }) ou null se ninguém estiver logado
-function pegarUsuarioLogado() {
-    const usuarioSalvo = localStorage.getItem("usuarioLogado");
-
-    if (!usuarioSalvo) {
-        return null;
-    }
-
-    try {
-        const usuario = JSON.parse(usuarioSalvo);
-        const id = usuario.id || usuario.ID;
-
-        if (!id) {
-            return null;
-        }
-
-        return { id: id, nome: usuario.nome || usuario.NOME, perfil: usuario.perfil || usuario.PERFIL };
-    } catch (erro) {
-        return null;
-    }
+// Faz a requisição para a API sempre levando o cookie da sessão (exigido pelas rotas)
+function chamarApi(caminho, opcoes = {}) {
+    return fetch(`${API_URL}${caminho}`, { ...opcoes, credentials: "include", cache: "no-store" });
 }
 
 // Lê a resposta da API como JSON (se a resposta não for JSON, devolve um objeto vazio)
@@ -163,6 +141,23 @@ async function lerJson(resposta) {
     }
 }
 
+// Pega a mensagem de erro da resposta. A API usa "erro"; o login (autenticacao.ts) usa "error".
+function mensagemDaApi(dados, alternativa) {
+    return dados.erro || dados.error || alternativa;
+}
+
+// Se a sessão expirou (401), limpa os dados locais e volta para o login
+function tratarSessaoExpirada(resposta) {
+    if (resposta.status !== 401) {
+        return false;
+    }
+
+    localStorage.removeItem("usuarioLogado");
+    localStorage.removeItem("token");
+    window.location.replace("login.html");
+    return true;
+}
+
 // Data de hoje no mesmo formato do campo de data (AAAA-MM-DD), para poder comparar
 function dataDeHoje() {
     const hoje = new Date();
@@ -172,22 +167,27 @@ function dataDeHoje() {
     return `${hoje.getFullYear()}-${mes}-${dia}`;
 }
 
-// Busca no banco (GET /projetos) os projetos em que o usuário pode cadastrar demandas
-// e coloca no select de projeto (o Administrador vê todos; o Líder só os projetos dele)
-async function carregarProjetos(idUsuario) {
+// Busca no banco (GET /projetos) os projetos em que o usuário logado pode cadastrar demandas
+// (a API usa a sessão: o Administrador vê todos; o Líder só os projetos dele)
+async function carregarProjetos() {
     try {
-        const resposta = await fetch(`${API_URL}/projetos?idUsuario=${idUsuario}`);
+        const resposta = await chamarApi("/projetos");
+
+        if (tratarSessaoExpirada(resposta)) {
+            return;
+        }
+
         const projetos = await lerJson(resposta);
 
         if (!resposta.ok) {
             preencherSelect(campoProjeto, [], "Erro ao carregar");
-            mostrarResultado(false, projetos.erro || `Não foi possível carregar os projetos (erro ${resposta.status}).`);
+            mostrarResultado(false, mensagemDaApi(projetos, `Não foi possível carregar os projetos (erro ${resposta.status}).`));
             return;
         }
 
         if (projetos.length === 0) {
             preencherSelect(campoProjeto, [], "Nenhum projeto disponível");
-            mostrarResultado(false, "Você não está vinculado a nenhum projeto, então não é possível cadastrar demandas.");
+            bloquearFormulario("Você não está vinculado a nenhum projeto, então não é possível cadastrar demandas.");
             return;
         }
 
@@ -205,12 +205,24 @@ async function carregarResponsaveis(idProjeto) {
         return;
     }
 
+    preencherSelect(campoResponsavel, [], "Carregando...");
+
     try {
-        const resposta = await fetch(`${API_URL}/projetos/${idProjeto}/usuarios`);
+        const resposta = await chamarApi(`/projetos/${encodeURIComponent(idProjeto)}/usuarios`);
+
+        if (tratarSessaoExpirada(resposta)) {
+            return;
+        }
+
         const usuarios = await lerJson(resposta);
 
         if (!resposta.ok) {
-            throw new Error(usuarios.erro);
+            throw new Error(mensagemDaApi(usuarios, "Erro ao carregar"));
+        }
+
+        // Se o usuário trocou de projeto enquanto esta resposta chegava, ignora a resposta antiga
+        if (campoProjeto.value !== idProjeto) {
+            return;
         }
 
         preencherSelect(campoResponsavel, usuarios, "Sem responsável por enquanto");
@@ -219,35 +231,159 @@ async function carregarResponsaveis(idProjeto) {
     }
 }
 
-// Mostra os erros de validação devolvidos pela API (status 400)
-// Os erros sobre o prazo (data passada, feriado nacional) também ficam marcados no próprio campo
+// Mostra os erros de validação devolvidos pela API (status 400): cada erro tem { campo, mensagem }
 function mostrarErrosDaApi(erros) {
-    const errosDoPrazo = erros.filter(function (mensagem) {
-        return mensagem.toLowerCase().includes("prazo");
+    erros.forEach(function (erro) {
+        mostrarErro(erro.campo, erro.mensagem);
     });
 
-    if (errosDoPrazo.length > 0) {
-        mostrarErro(campoPrazo, erroPrazo, errosDoPrazo.join(" "));
+    mostrarResultado(false, erros.map(function (erro) {
+        return erro.mensagem;
+    }));
+}
+
+// Confere os campos antes de enviar (a API confere tudo de novo)
+// Devolve true se estiver tudo certo
+function validarFormulario(dados) {
+    let formValido = true;
+
+    //Validar Título
+    if (dados.titulo === "") {
+        mostrarErro("titulo", "Escreva o título da demanda.");
+        formValido = false;
+    } else if (dados.titulo.length > TAMANHO_MAXIMO_TITULO) {
+        mostrarErro("titulo", `O título pode ter no máximo ${TAMANHO_MAXIMO_TITULO} caracteres.`);
+        formValido = false;
     }
 
-    mostrarResultado(false, erros);
+    //Validar Descrição
+    if (dados.descricao === "") {
+        mostrarErro("descricao", "Escreva a descrição da demanda.");
+        formValido = false;
+    } else if (dados.descricao.length > TAMANHO_MAXIMO_DESCRICAO) {
+        mostrarErro("descricao", `A descrição pode ter no máximo ${TAMANHO_MAXIMO_DESCRICAO} caracteres.`);
+        formValido = false;
+    }
+
+    //Validar Tipo
+    if (dados.tipo === "") {
+        mostrarErro("tipo", "Escolha o tipo da demanda.");
+        formValido = false;
+    }
+
+    //Validar Prioridade
+    if (dados.prioridade === "") {
+        mostrarErro("prioridade", "Escolha a prioridade da demanda.");
+        formValido = false;
+    }
+
+    //Validar Projeto
+    if (dados.projeto === "") {
+        mostrarErro("projeto", "Escolha o projeto ao qual se refere essa demanda.");
+        formValido = false;
+    }
+
+    //Validar Prazo de Finalização (opcional: pode ser definido agora ou depois, item 2.2.5)
+    // O campo de data fica vazio se o texto digitado não for uma data completa
+    if (dados.prazo === "" && campoPrazo.validity.badInput) {
+        mostrarErro("prazo", "Data incompleta. Preencha o dia, o mês e o ano ou deixe o prazo em branco.");
+        formValido = false;
+    } else if (dados.prazo !== "" && dados.prazo < dataDeHoje()) {
+        mostrarErro("prazo", "Escolha um prazo a partir de hoje.");
+        formValido = false;
+    }
+    // Obs: se a data é feriado nacional quem verifica é a API (consultando a BrasilAPI)
+
+    return formValido;
+}
+
+// Envia a demanda para a API (POST /demandas), que grava no banco de dados
+async function enviarDemanda(event) {
+    event.preventDefault();
+    limparErros();
+
+    const dados = {
+        titulo: campoTitulo.value.trim(),
+        descricao: campoDescricao.value.trim(),
+        tipo: campoTipo.value,
+        prioridade: campoPrioridade.value,
+        projeto: campoProjeto.value,
+        responsavel: campoResponsavel.value,
+        prazo: campoPrazo.value
+    };
+
+    if (!validarFormulario(dados)) {
+        return;
+    }
+
+    // O solicitante não vai no corpo: a API usa o usuário da sessão.
+    // O status "Aberta" e as datas também são definidos pelo servidor.
+    const novaDemanda = {
+        titulo: dados.titulo,
+        descricao: dados.descricao,
+        tipo: dados.tipo,
+        prioridade: dados.prioridade,
+        idProjeto: Number(dados.projeto),
+        idResponsavel: dados.responsavel === "" ? null : Number(dados.responsavel),
+        prazo: dados.prazo === "" ? null : dados.prazo
+    };
+
+    // Desativa o botão enquanto envia, para não cadastrar a mesma demanda duas vezes
+    botaoCadastrar.disabled = true;
+    botaoCadastrar.textContent = "Cadastrando...";
+
+    try {
+        const resposta = await chamarApi("/demandas", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(novaDemanda)
+        });
+
+        if (tratarSessaoExpirada(resposta)) {
+            return;
+        }
+
+        const resultado = await lerJson(resposta);
+
+        if (resposta.status === 201) {
+            mostrarSucesso(resultado);
+            formulario.reset();
+            preencherSelect(campoResponsavel, [], "Escolha o projeto primeiro");
+        } else if (Array.isArray(resultado.erros)) {
+            // 400: a API devolve a lista de erros de validação
+            mostrarErrosDaApi(resultado.erros);
+        } else {
+            // 403, 500, 503...: a API devolve uma mensagem de erro
+            mostrarResultado(false, mensagemDaApi(resultado, `Não foi possível cadastrar a demanda (erro ${resposta.status}).`));
+        }
+    } catch (erro) {
+        mostrarResultado(false, "Não foi possível conectar à API. Verifique se o servidor está ligado (npm start).");
+    } finally {
+        botaoCadastrar.disabled = false;
+        botaoCadastrar.textContent = "Cadastrar Demanda";
+    }
 }
 
 // ---------- Ao abrir a página ----------
-
-const usuarioLogado = pegarUsuarioLogado();
-
-if (usuarioLogado === null) {
-    // Sem login (o layout.js já manda para a tela de login, isso é só por garantia)
+// Esconde o formulário até a sessão ser confirmada, para um Membro não ver o formulário piscando
+async function iniciarPagina() {
     formulario.classList.add("d-none");
-    avisoPermissao.textContent = "Você precisa fazer login para cadastrar uma demanda.";
-    avisoPermissao.classList.remove("d-none");
-} else if (!PERFIS_QUE_CADASTRAM.includes(usuarioLogado.perfil)) {
-    // Membro da Equipe não pode criar demandas: esconde o formulário e explica o motivo
-    formulario.classList.add("d-none");
-    avisoPermissao.textContent = `Seu perfil (${usuarioLogado.perfil || "sem perfil"}) não tem permissão para cadastrar demandas. Apenas Administradores e Líderes de Projeto podem cadastrar.`;
-    avisoPermissao.classList.remove("d-none");
-} else {
+
+    // verificarAutenticacao vem do layout.js: consulta GET /sessao e,
+    // se não houver login, já redireciona para a tela de login
+    const usuarioLogado = await verificarAutenticacao();
+
+    if (!usuarioLogado) {
+        return;
+    }
+
+    if (!PERFIS_QUE_CADASTRAM.includes(usuarioLogado.perfil)) {
+        bloquearFormulario("Seu perfil (Membro da Equipe) não tem permissão para cadastrar demandas. Apenas Administradores e Líderes de Projeto podem cadastrar.");
+        return;
+    }
+
+    formulario.classList.remove("d-none");
+
     // Não deixa escolher no calendário uma data que já passou
     campoPrazo.min = dataDeHoje();
 
@@ -256,123 +392,9 @@ if (usuarioLogado === null) {
         carregarResponsaveis(campoProjeto.value);
     });
 
-    // Carrega os projetos assim que a página abre
-    carregarProjetos(usuarioLogado.id);
+    formulario.addEventListener("submit", enviarDemanda);
+
+    await carregarProjetos();
 }
 
-
-formulario.addEventListener("submit", async function(event){
-    event.preventDefault();
-    limparErros();
-
-    const titulo = campoTitulo.value.trim();
-    const descricao = campoDescricao.value.trim();
-    const tipo = campoTipo.value;
-    const prioridade = campoPrioridade.value;
-    const projeto = campoProjeto.value;
-    const responsavel = campoResponsavel.value;
-    const prazo = campoPrazo.value;
-
-    let formValido = true;
-
-    //Validar Título
-    if(titulo === ""){
-        mostrarErro(campoTitulo,erroTitulo,"Escreva o título da demanda.");
-        formValido=false;
-    }else if(titulo.length > TAMANHO_MAXIMO_TITULO){
-        mostrarErro(campoTitulo,erroTitulo,`O título pode ter no máximo ${TAMANHO_MAXIMO_TITULO} caracteres.`);
-        formValido=false;
-    }
-
-    //Validar Descrição
-    if(descricao === ""){
-        mostrarErro(campoDescricao,erroDescricao,"Escreva a descrição da demanda.");
-        formValido=false;
-    }else if(descricao.length > TAMANHO_MAXIMO_DESCRICAO){
-        mostrarErro(campoDescricao,erroDescricao,`A descrição pode ter no máximo ${TAMANHO_MAXIMO_DESCRICAO} caracteres.`);
-        formValido=false;
-    }
-
-    //Validar Tipo
-    if(tipo === ""){
-        mostrarErro(campoTipo,erroTipo,"Escolha o tipo da demanda.");
-        formValido=false;
-    }
-
-    //Validar Prioridade
-    if(prioridade === ""){
-        mostrarErro(campoPrioridade,erroPrioridade,"Escolha a prioridade da demanda.");
-        formValido=false;
-    }
-
-    //Validar Projeto
-    if(projeto === ""){
-        mostrarErro(campoProjeto,erroProjeto,"Escolha o projeto ao qual se refere essa demanda.");
-        formValido=false;
-    }
-
-    //Validar Prazo de Finalização (opcional: pode ser definido agora ou depois, item 2.2.5)
-    // O campo de data fica vazio se o texto digitado não for uma data completa
-    if(prazo === "" && campoPrazo.validity.badInput){
-        mostrarErro(campoPrazo,erroPrazo,"Data incompleta. Preencha o dia, o mês e o ano ou deixe o prazo em branco.");
-        formValido=false;
-    }else if(prazo !== "" && prazo < dataDeHoje()){
-        mostrarErro(campoPrazo,erroPrazo,"Escolha um prazo a partir de hoje.");
-        formValido=false;
-    }
-    // Obs: se a data é feriado nacional quem verifica é a API (consultando a BrasilAPI)
-
-    if(!formValido){
-        return;
-    }
-
-    //Validar usuário logado (ele é o solicitante da demanda)
-    if(usuarioLogado === null){
-        mostrarResultado(false, "Você precisa fazer login para cadastrar uma demanda.");
-        return;
-    }
-
-    // Monta o objeto que vai para a API (o servidor define o status "Aberta" e as datas)
-    const novaDemanda = {
-        titulo: titulo,
-        descricao: descricao,
-        tipo: tipo,
-        prioridade: prioridade,
-        idProjeto: Number(projeto),
-        idResponsavel: responsavel === "" ? null : Number(responsavel),
-        idSolicitante: usuarioLogado.id,
-        prazo: prazo === "" ? null : prazo
-    };
-
-    // Desativa o botão enquanto envia, para não cadastrar a mesma demanda duas vezes
-    botaoCadastrar.disabled = true;
-    botaoCadastrar.textContent = "Cadastrando...";
-
-    try {
-        // Envia para a API (POST /demandas), que grava no banco de dados
-        const resposta = await fetch(`${API_URL}/demandas`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(novaDemanda)
-        });
-
-        const resultado = await lerJson(resposta);
-
-        if(resposta.status === 201){
-            mostrarSucesso(resultado);
-            formulario.reset();
-            preencherSelect(campoResponsavel, [], "Escolha o projeto primeiro");
-        }else if(Array.isArray(resultado.erros)){
-            // 400: a API devolve a lista de erros de validação
-            mostrarErrosDaApi(resultado.erros);
-        }else{
-            // 401, 403, 500, 503...: a API devolve uma mensagem de erro
-            mostrarResultado(false, resultado.erro || `Não foi possível cadastrar a demanda (erro ${resposta.status}).`);
-        }
-    } catch (erro) {
-        mostrarResultado(false, "Não foi possível conectar à API. Verifique se o servidor está ligado (npm start).");
-    } finally {
-        botaoCadastrar.disabled = false;
-        botaoCadastrar.textContent = "Cadastrar Demanda";
-    }
-});
+iniciarPagina();
