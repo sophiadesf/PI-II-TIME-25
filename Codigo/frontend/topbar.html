@@ -8,21 +8,24 @@
 <div class="topbar d-flex ">
     <div class="logo">
         <div class="logo-icon">
-            <img src="" alt="">
+            <span class="mdi mdi-layers-triple" aria-hidden="true"></span>
         </div>
         <div>
-            <h2 class="text-white mb-0">Fluxo</h2>
-            <span class="text-white">Demandas de TI</span>
+            <h2 class="text-white mb-0">Gestão de Demandas</h2>
         </div>
     </div>
     <div class="page-name">
         <h5 id="topbar-titulo" class="mdi mdi-view-dashboard mb-0">
             Sistema
         </h5>
-    </div><div class="ms-auto d-flex align-items-center gap-3">
+    </div>
+    <div class="ms-auto d-flex align-items-center gap-3 topbar-acoes">
+
+    <!-- Identificação obtida da sessão no servidor -->
+    <span id="topbar-usuario" class="topbar-usuario" hidden></span>
 
     <!-- Botão de Login  feito por: Sophia S Fabri-->
-    <a href="login.html" id="linkLogin" class="menu-item">
+    <a href="login.html" id="linkLogin" class="menu-item" style="display: none;">
         <label class="mdi mdi-account"></label>
         Login
     </a>
@@ -33,4 +36,5 @@
         Sair
     </a>
 
+</div>
 </div>

@@ -6,7 +6,11 @@
 */
 
 import oracledb from "oracledb";
-import "dotenv/config"; // Lê o arquivo .env e coloca os valores em process.env
+import dotenv from "dotenv";
+import { resolve } from "node:path";
+
+// Localiza o .env na pasta backend, mesmo ao iniciar o servidor de outro diretório.
+dotenv.config({ path: resolve(__dirname, "..", ".env") });
 
 // Dados de acesso ao banco, lidos do arquivo .env
 const {

@@ -5,6 +5,9 @@
 */
 
 import cors from 'cors';
+import session from 'express-session';
+import { randomBytes } from 'crypto';
+import { nomeCookie } from './autenticacao';
 import express, { Request, Response, NextFunction } from "express";
 import rotasLogin from "./rotas/login";                       // Sophia de Souza Fabri
 import rotasDashboard from "./rotas/dashboard";               // Sophia Dalla Bernardina Lopes
@@ -18,8 +21,35 @@ const app = express();
 const PORTA = 3000;
 
 // Permite que a API receba o corpo das requisições POST em formato JSON e use o CORS
-app.use(cors());
+// Permite cookies entre o Live Server local e a API local.
+app.use(cors((req, callback) => {
+    const origem = req.header("Origin") || "";
+    const local = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origem);
+    callback(null, local ? { origin: origem, credentials: true } : { origin: false });
+}));
 app.use(express.json());
+
+// Sessões em memória com express-session, conforme a Aula 11.
+// O segredo fixo pode ser definido no .env; no uso local, o alternativo dura até reiniciar.
+const segredo = process.env.SESSION_SECRET || randomBytes(32).toString("hex");
+app.use(session({
+    name: nomeCookie,
+    secret: segredo,
+    resave: false,
+    saveUninitialized: false,
+    cookie: { httpOnly: true, sameSite: "lax", secure: false, maxAge: 30 * 60 * 1000 }
+}));
+app.use((req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    // Bloqueia escritas originadas de sites não autorizados, preservando clientes HTTP locais.
+    const origem = req.get("Origin");
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && origem &&
+        !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origem)) {
+        res.status(403).json({ erro: "Origem não autorizada." });
+        return;
+    }
+    next();
+});
 
 // Deixa o JSON das respostas formatado (com quebra de linha e recuo de 2 espaços)
 app.set("json spaces", 2);
@@ -86,7 +116,7 @@ async function encerrarServidor() {
     }
 }
 
-// Rotas do sistema (usa os dados fictícios)
+// Rotas do sistema
 app.use("/", rotasLogin);                       // POST /login e GET /usuarios
 app.use("/dashboard", rotasDashboard);          // GET /dashboard
 app.use("/demandas", rotasListagem);            // GET /demandas (filtros, busca e ordenação)

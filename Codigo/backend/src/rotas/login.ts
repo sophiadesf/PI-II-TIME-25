@@ -7,6 +7,8 @@
 import { Router, Request, Response } from "express";
 import oracledb from "oracledb";
 import { getConn } from "../db";
+import bcrypt from "bcryptjs";
+import { iniciarSessao, encerrarSessao, exigirLogin, UsuarioSessao, perfis } from "../autenticacao";
 
 const rotasLogin = Router();
 
@@ -16,7 +18,7 @@ rotasLogin.post("/login", async (req: Request, res: Response) => {
     const { email, senha } = req.body || {};
 
     // Validar campos obrigatórios
-    if (!email || !senha) {
+    if (typeof email !== "string" || typeof senha !== "string" || !email.trim() || !senha || bcrypt.truncates(senha)) {
         return res.status(400).json({ erro: "E-mail e senha são campos obrigatórios." });
     }
 
@@ -25,18 +27,17 @@ rotasLogin.post("/login", async (req: Request, res: Response) => {
     try {
         conexao = await getConn();
 
-        // Consulta no banco de dados com a verificação de e-mail, senha e status ativo ('S')
-        const resultado = await conexao.execute(
+        // Recupera o usuário ativo para verificar a senha no servidor, como na Aula 11.
+        const resultado = await conexao.execute<UsuarioSessao & { senha: string }>(
             `SELECT ID_USUARIO AS "id", 
                     NOME AS "nome", 
                     EMAIL AS "email", 
                     PERFIL AS "perfil", 
-                    ATIVO AS "ativo"
+                    ATIVO AS "ativo", SENHA AS "senha"
                FROM USUARIOS 
               WHERE EMAIL = :email 
-                AND SENHA = :senha 
                 AND ATIVO = 'S'`,
-            { email: String(email).trim(), senha: String(senha) },
+            { email: email.trim() },
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
 
@@ -45,7 +46,21 @@ rotasLogin.post("/login", async (req: Request, res: Response) => {
             return res.status(401).json({ erro: "Credenciais inválidas." });
         }
 
-        const usuarioEncontrado = resultado.rows[0];
+        const registro = resultado.rows[0];
+        // Compatibilidade com as contas antigas: após login válido, substitui a senha em texto pelo hash.
+        const jaTemHash = /^\$2[aby]\$/.test(registro.senha);
+        const senhaCorreta = jaTemHash ? await bcrypt.compare(senha, registro.senha) : senha === registro.senha;
+        if (!senhaCorreta || !perfis.includes(registro.perfil)) {
+            return res.status(401).json({ erro: "Credenciais inválidas." });
+        }
+        if (!jaTemHash) {
+            const hash = await bcrypt.hash(senha, 10);
+            await conexao.execute("UPDATE USUARIOS SET SENHA = :hash WHERE ID_USUARIO = :id AND SENHA = :anterior",
+                { hash, id: registro.id, anterior: registro.senha }, { autoCommit: true });
+        }
+        const usuarioEncontrado: UsuarioSessao = { id: registro.id, nome: registro.nome,
+            email: registro.email, perfil: registro.perfil, ativo: registro.ativo };
+        await iniciarSessao(req, usuarioEncontrado);
 
         // Devolve os dados do usuário (sem a senha)
         return res.status(200).json({
@@ -62,8 +77,13 @@ rotasLogin.post("/login", async (req: Request, res: Response) => {
     }
 });
 
+// GET /sessao - identifica o usuário autenticado para preencher a barra superior.
+rotasLogin.get("/sessao", exigirLogin, (req: Request, res: Response) => {
+    res.status(200).json({ usuario: res.locals.usuario });
+});
+
 // GET /usuarios - lista os usuários ativos pré-cadastrados, sem as senhas
-rotasLogin.get("/usuarios", async (req: Request, res: Response) => {
+rotasLogin.get("/usuarios", exigirLogin, async (req: Request, res: Response) => {
     let conexao;
 
     try {
@@ -93,10 +113,14 @@ rotasLogin.get("/usuarios", async (req: Request, res: Response) => {
 });
 
 // POST /usuarios - Cadastra um novo usuário no banco de dados
-rotasLogin.post("/usuarios", async (req: Request, res: Response) => {
+rotasLogin.post("/usuarios", exigirLogin, async (req: Request, res: Response) => {
+    // Apenas o administrador pode criar contas; o perfil inicial não concede privilégios de gestão.
+    if (res.locals.usuario.perfil !== "Administrador") {
+        return res.status(403).json({ erro: "Apenas administradores podem cadastrar usuários." });
+    }
     const { nome, email, senha } = req.body || {};
 
-    if (!nome || !email || !senha) {
+    if (typeof nome !== "string" || typeof email !== "string" || typeof senha !== "string" || !nome.trim() || !email.trim() || !senha || bcrypt.truncates(senha)) {
         return res.status(400).json({ erro: "Nome, e-mail e senha são obrigatórios." });
     }
 
@@ -104,14 +128,14 @@ rotasLogin.post("/usuarios", async (req: Request, res: Response) => {
     try {
         conexao = await getConn();
 
-        // Insere o novo usuário definindo ATIVO = 'S' e perfil padrão 'USER'
+        // Insere o novo usuário com hash de senha e perfil válido do banco.
         await conexao.execute(
             `INSERT INTO USUARIOS (NOME, EMAIL, SENHA, PERFIL, ATIVO) 
-             VALUES (:nome, :email, :senha, 'USER', 'S')`,
+             VALUES (:nome, :email, :senha, 'Membro da Equipe', 'S')`,
             { 
                 nome: String(nome).trim(), 
                 email: String(email).trim(), 
-                senha: String(senha) 
+                senha: await bcrypt.hash(senha, 10) 
             },
             { autoCommit: true }
         );
@@ -125,6 +149,11 @@ rotasLogin.post("/usuarios", async (req: Request, res: Response) => {
             await conexao.close();
         }
     }
+});
+
+rotasLogin.post("/logout", async (req: Request, res: Response) => {
+    await encerrarSessao(req, res);
+    res.status(200).json({ mensagem: "Sessão encerrada." });
 });
 
 export default rotasLogin;

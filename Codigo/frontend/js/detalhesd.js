@@ -88,7 +88,7 @@ async function carregarDemanda() {
     }
 
     try {
-        const resposta = await fetch(`${API_URL}/demandas/${idDemanda}`);
+        const resposta = await fetch(`${API_URL}/demandas/${idDemanda}`, { credentials: "include" });
         const dados = await resposta.json();
         if (!resposta.ok) throw new Error(dados.erro || dados.error || "Demanda não encontrada.");
         demandaAtual = dados;
@@ -119,7 +119,7 @@ async function carregarHistorico() {
     const timeline = document.getElementById("historicoTimeline");
     timeline.innerHTML = '<p class="mensagem-comentarios">Carregando histórico...</p>';
     try {
-        const resposta = await fetch(`${API_URL}/demandas/${idDemanda}/historico`);
+        const resposta = await fetch(`${API_URL}/demandas/${idDemanda}/historico`, { credentials: "include" });
         const dados = await resposta.json();
         if (!resposta.ok) throw new Error(dados.erro || "Não foi possível carregar o histórico.");
 
@@ -150,7 +150,7 @@ async function carregarComentarios() {
     const lista = document.getElementById("listaComentarios");
     lista.innerHTML = '<p class="mensagem-comentarios">Carregando comentários...</p>';
     try {
-        const resposta = await fetch(`${API_URL}/demandas/${idDemanda}/comentarios`);
+        const resposta = await fetch(`${API_URL}/demandas/${idDemanda}/comentarios`, { credentials: "include" });
         const dados = await resposta.json();
         if (!resposta.ok) throw new Error(dados.erro || "Não foi possível carregar os comentários.");
 
