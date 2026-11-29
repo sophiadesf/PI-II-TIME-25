@@ -760,3 +760,37 @@ body.login-page {
         padding: 40px 24px;
     }
 }
+
+/* Identidade visual e identificação do usuário na barra superior. */
+.topbar .logo-icon {
+    flex-shrink: 0;
+}
+
+.topbar .logo-icon .mdi {
+    font-size: 20px;
+    color: #fff;
+    line-height: 1;
+}
+
+.topbar .logo h2 {
+    font-weight: 700;
+}
+
+.topbar-acoes {
+    min-width: 0;
+}
+
+.topbar-usuario {
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: min(32vw, 340px);
+}
+
+.topbar-acoes .menu-item {
+    color: #fff;
+    flex-shrink: 0;
+}
