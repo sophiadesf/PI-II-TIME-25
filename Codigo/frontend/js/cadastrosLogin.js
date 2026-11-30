@@ -1,5 +1,6 @@
+
 /*
-    JS das telas de Login, Cadastro e Esqueci a Senha.
+    JS da tela de Login.
 
     Autor: Sophia de Souza Fabri
 */
@@ -11,10 +12,27 @@ document.addEventListener('DOMContentLoaded', () => {
     // ----------------------------------------------------
 
     const API_URL = 'http://localhost:3000';
-    if (typeof redirecionandoEndereco !== 'undefined' && redirecionandoEndereco) return;
+
+    if (typeof redirecionandoEndereco !== 'undefined' && redirecionandoEndereco) {
+        return;
+    }
 
     // ----------------------------------------------------
-    // FUNÇÕES AUXILIARES DE VALIDAÇÃO
+    // ELEMENTOS DA TELA
+    // ----------------------------------------------------
+
+    const formLogin = document.getElementById('formLogin');
+
+    if (!formLogin) {
+        return;
+    }
+
+    const emailInput = document.getElementById('email');
+    const senhaInput = document.getElementById('senha');
+    const botao = formLogin.querySelector('[type="submit"]');
+
+    // ----------------------------------------------------
+    // FUNÇÕES AUXILIARES
     // ----------------------------------------------------
 
     function mostrarErro(input, mensagem) {
@@ -49,16 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return re.test(email);
     }
 
-    function eSenhaForte(senha) {
-        const re = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-        return re.test(senha);
-    }
-
-    // ----------------------------------------------------
-    // FUNÇÕES DE FEEDBACK DA API (ERRO E SUCESSO)
-    // ----------------------------------------------------
-
-    function mostrarErroGeral(formulario, mensagem) {
+    function mostrarErroGeral(mensagem) {
         let elemento = document.getElementById('mensagemErroGeral');
 
         if (!elemento) {
@@ -69,323 +78,153 @@ document.addEventListener('DOMContentLoaded', () => {
             elemento.style.fontSize = '0.9em';
             elemento.style.marginBottom = '10px';
 
-            formulario.prepend(elemento);
+            formLogin.prepend(elemento);
         }
 
         elemento.textContent = mensagem;
     }
 
-    function mostrarSucessoGeral(formulario, mensagem) {
-        let elemento = document.getElementById('mensagemSucessoGeral');
-
-        if (!elemento) {
-            elemento = document.createElement('div');
-            elemento.id = 'mensagemSucessoGeral';
-            elemento.className = 'alert alert-success mt-2';
-            elemento.style.color = '#198754';
-            elemento.style.fontSize = '0.9em';
-            elemento.style.marginBottom = '10px';
-
-            formulario.prepend(elemento);
-        }
-
-        elemento.textContent = mensagem;
-    }
-
-    function limparMensagens(formulario) {
+    function limparMensagens() {
         const erro = document.getElementById('mensagemErroGeral');
-        if (erro) erro.remove();
 
-        const sucesso = document.getElementById('mensagemSucessoGeral');
-        if (sucesso) sucesso.remove();
+        if (erro) {
+            erro.remove();
+        }
     }
 
     // ----------------------------------------------------
-    // 1. TELA DE CADASTRO - INTEGRAÇÃO COM A API
+    // LOGIN - INTEGRAÇÃO COM A API
     // ----------------------------------------------------
 
-    const formCadastro = document.getElementById('formCadastro');
+    formLogin.addEventListener('submit', async (e) => {
 
-    if (formCadastro) {
+        e.preventDefault();
+        limparMensagens();
 
-        formCadastro.addEventListener('submit', async (e) => {
+        let valido = true;
 
-            e.preventDefault();
-            limparMensagens(formCadastro);
+        // Validação do e-mail
+        if (!emailInput.value.trim()) {
+            mostrarErro(emailInput, 'O e-mail é obrigatório.');
+            valido = false;
+        } else if (!eEmailValido(emailInput.value.trim())) {
+            mostrarErro(emailInput, 'Digite um e-mail válido.');
+            valido = false;
+        } else {
+            limparErro(emailInput);
+        }
 
-            let valido = true;
+        // Validação da senha
+        if (!senhaInput.value) {
+            mostrarErro(senhaInput, 'A senha é obrigatória.');
+            valido = false;
+        } else {
+            limparErro(senhaInput);
+        }
 
-            const nomeInput = document.getElementById('nome');
-            const emailInput = document.getElementById('email');
-            const senhaInput = document.getElementById('senha');
-            const confirmaSenhaInput = document.getElementById('confirmaSenha');
-            const botao = formCadastro.querySelector('[type="submit"]');
+        if (!valido) {
+            return;
+        }
 
-            if (!nomeInput.value.trim()) {
-                mostrarErro(nomeInput, 'O nome é obrigatório.');
-                valido = false;
-            } else if (nomeInput.value.trim().length < 3) {
-                mostrarErro(nomeInput, 'O nome deve ter pelo menos 3 caracteres.');
-                valido = false;
-            } else {
-                limparErro(nomeInput);
+        try {
+
+            // Desabilita o botão enquanto o login é realizado
+            if (botao) {
+                botao.disabled = true;
+                botao.textContent = 'Entrando...';
             }
 
-            if (!emailInput.value.trim()) {
-                mostrarErro(emailInput, 'O e-mail é obrigatório.');
-                valido = false;
-            } else if (!eEmailValido(emailInput.value.trim())) {
-                mostrarErro(emailInput, 'Digite um e-mail válido.');
-                valido = false;
-            } else {
-                limparErro(emailInput);
-            }
+            // Verifica se já existe uma sessão ativa
+            if (typeof verificarAutenticacao === 'function') {
+                const usuarioLogado = await verificarAutenticacao();
 
-            if (!senhaInput.value) {
-                mostrarErro(senhaInput, 'A senha é obrigatória.');
-                valido = false;
-            } else if (!eSenhaForte(senhaInput.value)) {
-                mostrarErro(senhaInput, 'A senha deve ter pelo menos 8 caracteres, letras maiúsculas, minúsculas, números e símbolos.');
-                valido = false;
-            } else {
-                limparErro(senhaInput);
-            }
-
-            if (!confirmaSenhaInput.value) {
-                mostrarErro(confirmaSenhaInput, 'Confirme sua senha.');
-                valido = false;
-            } else if (confirmaSenhaInput.value !== senhaInput.value) {
-                mostrarErro(confirmaSenhaInput, 'As senhas não coincidem.');
-                valido = false;
-            } else {
-                limparErro(confirmaSenhaInput);
-            }
-
-            if (!valido) return;
-
-            try {
-                if (botao) {
-                    botao.disabled = true;
-                    botao.textContent = 'Cadastrando...';
-                }
-
-                const resposta = await fetch(`${API_URL}/usuarios`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        nome: nomeInput.value.trim(),
-                        email: emailInput.value.trim(),
-                        senha: senhaInput.value
-                    })
-                });
-
-                const resultado = await resposta.json();
-
-                if (!resposta.ok) {
-                    mostrarErroGeral(
-                        formCadastro,
-                        resultado.mensagem || resultado.erro || `Erro no cadastro (${resposta.status}). Tente novamente.`
-                    );
+                if (usuarioLogado) {
                     return;
                 }
+            }
 
-                mostrarSucessoGeral(formCadastro, 'Cadastro realizado com sucesso! Redirecionando para o login...');
+            // Envia os dados para a API
+            const resposta = await fetch(`${API_URL}/login`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    email: emailInput.value.trim(),
+                    senha: senhaInput.value
+                })
+            });
 
-                formCadastro.reset();
+            const resultado = await resposta.json();
 
-                setTimeout(() => {
-                    window.location.href = 'login.html';
-                }, 2000);
-
-            } catch (erro) {
-                console.error('Erro ao realizar cadastro:', erro);
+            // Verifica se o login foi realizado
+            if (!resposta.ok) {
                 mostrarErroGeral(
-                    formCadastro,
-                    'Não foi possível conectar ao servidor. Verifique se a API está em execução.'
-                );
-            } finally {
-                if (botao) {
-                    botao.disabled = false;
-                    botao.textContent = 'Cadastrar';
-                }
-            }
-
-        });
-    }
-
-    // ----------------------------------------------------
-    // 2. TELA DE LOGIN - INTEGRAÇÃO COM A API (CORRIGIDA)
-    // ----------------------------------------------------
-
-    const formLogin = document.getElementById('formLogin');
-
-    if (formLogin) {
-
-        formLogin.addEventListener('submit', async (e) => {
-
-            e.preventDefault();
-            limparMensagens(formLogin);
-
-            let valido = true;
-
-            const emailInput = document.getElementById('email');
-            const senhaInput = document.getElementById('senha');
-            const botao = formLogin.querySelector('[type="submit"]');
-
-            if (!emailInput.value.trim()) {
-                mostrarErro(emailInput, 'O e-mail é obrigatório.');
-                valido = false;
-            } else if (!eEmailValido(emailInput.value.trim())) {
-                mostrarErro(emailInput, 'Digite um e-mail válido.');
-                valido = false;
-            } else {
-                limparErro(emailInput);
-            }
-
-            if (!senhaInput.value) {
-                mostrarErro(senhaInput, 'A senha é obrigatória.');
-                valido = false;
-            } else {
-                limparErro(senhaInput);
-            }
-
-            if (!valido) return;
-
-            try {
-
-                if (botao) {
-                    botao.disabled = true;
-                    botao.textContent = 'Entrando...';
-                }
-
-                // Aguarda a consulta inicial, para que ela não concorra com o novo login.
-                if (typeof verificarAutenticacao === 'function' && await verificarAutenticacao()) return;
-
-                const resposta = await fetch(`${API_URL}/login`, {
-                    method: 'POST',
-                    credentials: 'include',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        email: emailInput.value.trim(),
-                        senha: senhaInput.value
-                    })
-                });
-
-                const resultado = await resposta.json();
-
-                if (!resposta.ok) {
-                    mostrarErroGeral(
-                        formLogin,
-                        resultado.mensagem || resultado.erro || `Falha na autenticação (${resposta.status}). Verifique seus dados.`
-                    );
-                    return;
-                }
-
-                // Confirma que o navegador realmente recebeu e enviou o cookie.
-                // Só navega para o Dashboard depois que o servidor reconhecer a sessão.
-                const sessao = await fetch(`${API_URL}/sessao`, {
-                    credentials: 'include',
-                    cache: 'no-store'
-                });
-                const dadosSessao = await sessao.json();
-                if (!sessao.ok) {
-                    mostrarErroGeral(formLogin, sessao.status === 401
-                        ? 'O login foi aceito, mas o navegador não manteve a sessão. Abra o login pelo Live Server usando localhost na porta do frontend e permita os cookies.'
-                        : dadosSessao.erro || dadosSessao.error || `Não foi possível confirmar a sessão (${sessao.status}).`);
-                    return;
-                }
-                const usuario = dadosSessao.usuario;
-
-                if (!usuario || (!usuario.id && !usuario.ID)) {
-                    mostrarErroGeral(
-                        formLogin,
-                        'A API não retornou os dados esperados do usuário.'
-                    );
-                    return;
-                }
-
-                localStorage.removeItem('usuarioLogado');
-                localStorage.removeItem('token');
-
-                // Salva a sessão do usuário logado
-                localStorage.setItem('usuarioLogado', JSON.stringify(usuario));
-
-                if (resultado.token) {
-                    localStorage.setItem('token', resultado.token);
-                }
-
-                // CORREÇÃO: Redireciona para index.html conforme exigido pelo projeto
-                window.location.href = 'index.html';
-
-            } catch (erro) {
-
-                console.error('Erro ao realizar login:', erro);
-
-                mostrarErroGeral(
-                    formLogin,
-                    'Não foi possível comunicar com a API. Verifique http://localhost:3000/ e http://localhost:3000/banco.'
+                    resultado.mensagem ||
+                    resultado.erro ||
+                    resultado.error ||
+                    `Falha na autenticação (${resposta.status}). Verifique seus dados.`
                 );
 
-            } finally {
-
-                if (botao) {
-                    botao.disabled = false;
-                    botao.textContent = 'Entrar';
-                }
-
+                return;
             }
 
-        });
+            // Confirma se a sessão foi criada corretamente
+            const sessao = await fetch(`${API_URL}/sessao`, {
+                credentials: 'include',
+                cache: 'no-store'
+            });
 
-    }
+            const dadosSessao = await sessao.json();
 
-    // ----------------------------------------------------
-    // 3. TELA ESQUECI A SENHA
-    // ----------------------------------------------------
+            if (!sessao.ok) {
+                mostrarErroGeral(
+                    dadosSessao.mensagem ||
+                    dadosSessao.erro ||
+                    dadosSessao.error ||
+                    `Não foi possível confirmar a sessão (${sessao.status}).`
+                );
 
-    const formEsqueciSenha = document.getElementById('formEsqueciSenha');
-
-    if (formEsqueciSenha) {
-
-        formEsqueciSenha.addEventListener('submit', (e) => {
-            e.preventDefault();
-
-            let valido = true;
-
-            const email = document.getElementById('email');
-            const novaSenha = document.getElementById('novaSenha');
-
-            if (!email.value.trim()) {
-                mostrarErro(email, 'Informe o e-mail cadastrado.');
-                valido = false;
-            } else if (!eEmailValido(email.value.trim())) {
-                mostrarErro(email, 'Digite um e-mail válido.');
-                valido = false;
-            } else {
-                limparErro(email);
+                return;
             }
 
-            if (novaSenha) {
-                if (!novaSenha.value) {
-                    mostrarErro(novaSenha, 'A nova senha é obrigatória.');
-                    valido = false;
-                } else if (!eSenhaForte(novaSenha.value)) {
-                    mostrarErro(novaSenha, 'A nova senha não cumpre os requisitos de segurança.');
-                    valido = false;
-                } else {
-                    limparErro(novaSenha);
-                }
+            // Obtém os dados do usuário autenticado
+            const usuario = dadosSessao.usuario;
+
+            if (!usuario || (!usuario.id && !usuario.ID)) {
+                mostrarErroGeral(
+                    'A API não retornou os dados esperados do usuário.'
+                );
+
+                return;
             }
 
-            if (!valido) return;
+            // Mantém os dados do usuário para compatibilidade com o layout
+            localStorage.removeItem('token');
+            localStorage.setItem('usuarioLogado', JSON.stringify(usuario));
 
-            mostrarSucessoGeral(formEsqueciSenha, 'Instruções enviadas com sucesso!');
-        });
+            // Redireciona para o Dashboard
+            window.location.href = 'index.html';
 
-    }
+        } catch (erro) {
+
+            console.error('Erro ao realizar login:', erro);
+
+            mostrarErroGeral(
+                'Não foi possível conectar ao servidor. Verifique se a API está em execução.'
+            );
+
+        } finally {
+
+            // Restaura o botão
+            if (botao) {
+                botao.disabled = false;
+                botao.textContent = 'Entrar na minha conta';
+            }
+
+        }
+
+    });
 
 });
