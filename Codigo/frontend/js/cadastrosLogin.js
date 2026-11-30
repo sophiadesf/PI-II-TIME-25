@@ -178,6 +178,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const dadosSessao = await sessao.json();
 
+            // Verifica se o servidor reconheceu a sessão
             if (!sessao.ok) {
                 mostrarErroGeral(
                     dadosSessao.mensagem ||
