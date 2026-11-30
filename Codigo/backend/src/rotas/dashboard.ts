@@ -8,28 +8,21 @@
 
 import { Router, Request, Response } from "express";
 import { getConn } from "../db";
+import { exigirLogin, UsuarioSessao } from "../autenticacao";
 
 const rotasDashboard = Router();
 
 // GET /dashboard?periodo=30&idUsuario=2
 // O Administrador visualiza todas as demandas.
 // O Líder de Projeto e o Membro da Equipe visualizam as demandas dos projetos vinculados.
-rotasDashboard.get("/", async (req: Request, res: Response) => {
-    const idUsuarioTexto = req.query.idUsuario;
+// GET /dashboard?periodo=30
+// Consulta os indicadores conforme o perfil do usuário autenticado.
+rotasDashboard.get("/", exigirLogin, async (req: Request, res: Response) => {
 
-    //Validar se o usuário foi informado
-    if (idUsuarioTexto === undefined) {
-        res.status(401).json({ erro: "Você não está logado. Realize o login para acessar o Dashboard." });
-        return;
-    }
+    // Recupera o usuário autenticado pela sessão do servidor.
+    const usuario: UsuarioSessao = res.locals.usuario;
 
-    const idUsuario = Number(idUsuarioTexto);
-
-    //Validar id do usuário
-    if (typeof idUsuarioTexto !== "string" || !Number.isInteger(idUsuario) || idUsuario <= 0) {
-        res.status(400).json({ erro: "O id do usuário deve ser um número inteiro positivo." });
-        return;
-    }
+    const idUsuario = usuario.id;
 
     let conexao;
 
@@ -37,27 +30,14 @@ rotasDashboard.get("/", async (req: Request, res: Response) => {
         const periodoRecebido = Number(req.query.periodo || 30);
         const periodo = [7, 30, 90].includes(periodoRecebido) ? periodoRecebido : 30;
 
-        // Pega uma conexão emprestada do pool
+        // Pega uma conexão emprestada do pool.
         conexao = await getConn();
 
-        // Consulta o perfil do usuário e verifica se ele está ativo.
-        const usuario = await conexao.execute<{ PERFIL: string }>(
-            `SELECT PERFIL FROM USUARIOS
-              WHERE ID_USUARIO = :idUsuario
-                AND ATIVO = 'S'`,
-            { idUsuario }
-        );
+        // Identifica o perfil do usuário autenticado.
+        const administrador = usuario.perfil === "Administrador" ? 1 : 0;
+        const membro = usuario.perfil === "Membro da Equipe" ? 1 : 0;
 
-        if (!usuario.rows || usuario.rows.length === 0) {
-            res.status(404).json({ erro: "Usuário não encontrado ou inativo." });
-            return;
-        }
-
-        // Identifica se o usuário possui perfil de Administrador.
-        const administrador = usuario.rows[0].PERFIL === "Administrador" ? 1 : 0;
-
-        // O Administrador visualiza todas as demandas.
-        // Os demais usuários visualizam apenas as demandas dos projetos vinculados.
+        // Define quais demandas podem ser visualizadas pelo usuário.
         const demandasVisiveis = `
             WITH DEMANDAS_VISIVEIS AS (
                 SELECT D.*
@@ -69,11 +49,19 @@ rotasDashboard.get("/", async (req: Request, res: Response) => {
                         WHERE PU.ID_PROJETO = D.ID_PROJETO
                           AND PU.ID_USUARIO = :idUsuario
                    )
+                   OR (
+                        :membro = 1
+                        AND D.ID_RESPONSAVEL = :idUsuario
+                   )
             )
         `;
 
-        const parametros = { administrador, idUsuario };
-
+        const parametros = {
+            administrador,
+            membro,
+            idUsuario
+        };
+      
         // =====================================================
         // 1. CONSULTA DOS INDICADORES GERAIS
         // =====================================================

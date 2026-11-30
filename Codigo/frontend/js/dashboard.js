@@ -40,8 +40,14 @@ const conteudoDashboard = document.querySelector("#conteudoDashboard");
 const API_URL = "http://localhost:3000/dashboard";
 let periodoSelecionado = 30;
 
-// Recupera os dados do usuário que realizou o login.
-const usuarioLogado = JSON.parse(localStorage.getItem("usuario") || "null");
+// Realiza as requisições enviando o cookie da sessão.
+function chamarApi(caminho, opcoes = {}) {
+    return fetch(`${API_URL}${caminho}`, {
+        ...opcoes,
+        credentials: "include",
+        cache: "no-store"
+    });
+}
 
 // Exibe as mensagens de erro retornadas pela API.
 function exibirErro(mensagem) {
@@ -53,15 +59,6 @@ function exibirErro(mensagem) {
 function limparErro() {
     mensagemErro.textContent = "";
     mensagemErro.style.display = "none";
-}
-
-// Recupera os dados do usuário que realizou o login.
-function obterUsuarioLogado() {
-    try {
-        return JSON.parse(localStorage.getItem("usuarioLogado") || "null");
-    } catch (erro) {
-        return null;
-    }
 }
 
 
@@ -332,31 +329,37 @@ function atualizarProximasPrazo(proximasPrazo) {
 
 
 // Busca os dados da API.
-// Busca os dados da API.
+// Busca os indicadores do Dashboard conforme a sessão autenticada.
 async function carregarDashboard(periodo = 30) {
     limparErro();
     periodoSelecionado = periodo;
-    const usuarioLogado = obterUsuarioLogado();
 
-    //Validar se o usuário está logado
-    if (!usuarioLogado || !Number.isInteger(Number(usuarioLogado.id)) || Number(usuarioLogado.id) <= 0) {
-        acessoNaoAutorizado();
+    // Confirma a sessão utilizando a função existente no layout.js.
+    const usuarioLogado = await verificarAutenticacao();
+
+    if (!usuarioLogado) {
+        conteudoDashboard.style.display = "none";
         return;
     }
 
     try {
-        // Realiza a requisição enviando o período e o id do usuário logado.
-        const resposta = await fetch(`${API_URL}?periodo=${periodo}&idUsuario=${usuarioLogado.id}`);
+        // Envia apenas o período. A identidade vem do cookie da sessão.
+        const resposta = await chamarApi(`?periodo=${periodo}`);
 
-        // Verifica se o usuário informado é válido.
-        if (resposta.status === 401 || resposta.status === 404) {
+        // Caso a sessão tenha expirado, retorna para o login.
+        if (resposta.status === 401) {
             acessoNaoAutorizado();
             return;
         }
 
         const dados = await resposta.json();
+
         if (!resposta.ok) {
-            throw new Error(dados.erro || "Erro ao carregar o Dashboard.");
+            throw new Error(
+                dados.erro ||
+                dados.error ||
+                "Erro ao carregar o Dashboard."
+            );
         }
 
         // Ignora respostas de períodos que não estão mais selecionados.
@@ -364,7 +367,7 @@ async function carregarDashboard(periodo = 30) {
             return;
         }
 
-        // Atualiza todos os elementos da tela.
+        // Atualiza todos os indicadores, gráficos e tabelas.
         atualizarIndicadores(dados);
         atualizarFluxo(dados.fluxo);
         atualizarDistribuicao(dados.distribuicao);
@@ -374,15 +377,19 @@ async function carregarDashboard(periodo = 30) {
         atualizarCriticas(dados.criticas);
         atualizarProximasPrazo(dados.proximasPrazo);
 
-        // Exibe o Dashboard após validar o usuário.
+        // Exibe o Dashboard após confirmar a sessão.
         conteudoDashboard.style.display = "";
+
     } catch (erro) {
         if (periodo !== periodoSelecionado) {
             return;
         }
 
         console.error("Erro no Dashboard:", erro);
-        const mensagem = erro.message === "Failed to fetch" ? "Não foi possível conectar à API. Verifique se o servidor está ativo." : erro.message;
+
+        const mensagem = erro.message === "Failed to fetch"
+            ? "Não foi possível conectar à API. Verifique se o servidor está ativo."
+            : erro.message;
 
         if (conteudoDashboard.style.display === "none") {
             alert(mensagem);
