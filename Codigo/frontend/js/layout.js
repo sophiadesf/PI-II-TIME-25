@@ -6,17 +6,21 @@
 
 const titulos = {
     "login.html": "Login",
-    "cadastro.html": "Cadastro",
+    "cadastro.html": "Cadastrar Usuário",
     "index.html": "Dashboard",
     "listademandas.html": "Lista de Demandas",
     "novademanda.html": "Nova Demanda",
-    "detalhesdemanda.html": "Detalhes da Demanda",
-    "esqueci-senha.html": "Recuperar Senha"
+    "detalhesdemanda.html": "Detalhes da Demanda"
 };
 
-const pagina = window.location.pathname.split("/").pop();
+// Nome do arquivo da página atual. Em http://localhost:3000/ (sem arquivo) é o Dashboard.
+const pagina = window.location.pathname.split("/").pop() || "index.html";
 
-const paginasPublicas = ["login.html", "cadastro.html", "esqueci-senha.html"];
+// Telas que podem ser abertas sem login
+const paginasPublicas = ["login.html"];
+
+// Telas exclusivas do Administrador (a API também confere o perfil em cada requisição)
+const paginasAdministrador = ["cadastro.html"];
 let consultaSessao;
 
 // O cookie SameSite=Lax exige o mesmo site no frontend e na API.
@@ -64,7 +68,10 @@ function verificarAutenticacao() {
                 const usuario = dados.usuario;
                 localStorage.setItem("usuarioLogado", JSON.stringify(usuario));
 
-                if (paginasPublicas.includes(pagina)) {
+                // Quem já está logado não precisa ver o login, e quem não é Administrador
+                // não pode abrir as telas exclusivas dele
+                if (paginasPublicas.includes(pagina) ||
+                    (paginasAdministrador.includes(pagina) && usuario.perfil !== "Administrador")) {
                     window.location.replace("index.html");
                 }
                 return usuario;
@@ -119,10 +126,11 @@ async function carregarLayout() {
             botaoLogout.style.display = usuario ? "inline-flex" : "none";
 
             if (usuario) {
+                // Formata os nomes dos perfis para exibição na Topbar.
                 const perfis = {
-                    "Administrador": "Admin",
-                    "Lider de Projeto": "Líder de Projeto",
-                    "Membro da Equipe": "Membro da Equipe"
+                    "Administrador": "Administrador",
+                    "Lider de Projeto": "Líder",
+                    "Membro da Equipe": "Membro"
                 };
                 const perfil = perfis[usuario.perfil] || usuario.perfil;
                 identificacao.textContent = `${usuario.nome} | ${perfil}`;
@@ -137,11 +145,44 @@ async function carregarLayout() {
     if (menu) {
         try {
             const resposta = await fetch("menu.html");
-            if (!resposta.ok) throw new Error("Falha ao carregar menu");
+
+            if (!resposta.ok) {
+                throw new Error("Falha ao carregar menu");
+            }
+
             menu.innerHTML = await resposta.text();
+
+            // Aguarda a confirmação da sessão do usuário.
+            const usuario = await sessao;
+
+            // Perfis autorizados a cadastrar demandas.
+            const perfisQueCadastram = [
+                "Administrador",
+                "Lider de Projeto"
+            ];
+
+            const botaoNovaDemanda = document.getElementById("btnNovaDemanda");
+
+            // Exibe o botão apenas para os perfis autorizados.
+            if (botaoNovaDemanda && usuario) {
+                if (perfisQueCadastram.includes(usuario.perfil)) {
+                    botaoNovaDemanda.classList.remove("d-none");
+                }
+            }
+
+            // Exibe a opção de cadastrar usuários apenas para o Administrador.
+            const linkCadastroUsuario = document.getElementById("linkCadastroUsuario");
+            if (linkCadastroUsuario && usuario && usuario.perfil === "Administrador") {
+                linkCadastroUsuario.classList.remove("d-none");
+            }
+
+            // Destaca a opção correspondente à página atual.
             menu.querySelectorAll(".menu-item").forEach(function (item) {
-                if (item.getAttribute("href") === pagina) item.classList.add("active");
+                if (item.getAttribute("href") === pagina) {
+                    item.classList.add("active");
+                }
             });
+
         } catch (erro) {
             console.error("Erro ao carregar menu:", erro);
         }

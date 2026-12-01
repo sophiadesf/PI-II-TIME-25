@@ -1,5 +1,10 @@
 /*
-    Rotas de detalhes, edição, histórico e comentários das demandas.
+    Rotas de detalhes, edição, histórico e comentários das demandas
+
+    Autor: Arthur Cavallaro Paioli
+*/
+
+/*
     A persistência destas funcionalidades é feita diretamente no Oracle.
 
     Regras aplicadas (Documento de Visão, itens 2.1, 2.2.4, 2.2.5, 2.2.6 e 2.2.7):
@@ -65,6 +70,8 @@ function usuarioDaSessao(res: Response): UsuarioSessao {
 
 // Confere se a demanda existe e se o usuário pode vê-la.
 // Administrador vê tudo; os demais precisam estar vinculados ao projeto da demanda.
+// O Membro da Equipe também vê as demandas atribuídas a ele (item 2.1.3), a mesma regra
+// usada na listagem e no dashboard.
 async function verificarAcesso(
     conexao: Conexao, usuario: UsuarioSessao, idDemanda: number
 ): Promise<"ok" | "nao-encontrada" | "sem-acesso"> {
@@ -72,7 +79,8 @@ async function verificarAcesso(
         `SELECT CASE WHEN EXISTS (
                     SELECT 1 FROM PROJETO_USUARIO PU
                      WHERE PU.ID_PROJETO = D.ID_PROJETO AND PU.ID_USUARIO = :idUsuario
-                ) THEN 1 ELSE 0 END AS "vinculado"
+                ) THEN 1 ELSE 0 END AS "vinculado",
+                D.ID_RESPONSAVEL AS "idResponsavel"
            FROM DEMANDAS D
           WHERE D.ID_DEMANDA = :idDemanda`,
         { idUsuario: usuario.id, idDemanda }
@@ -80,7 +88,9 @@ async function verificarAcesso(
     const linha = resultado.rows?.[0] as any;
     if (!linha) return "nao-encontrada";
     if (usuario.perfil === ADMINISTRADOR) return "ok";
-    return Number(linha.vinculado) === 1 ? "ok" : "sem-acesso";
+    if (Number(linha.vinculado) === 1) return "ok";
+    if (usuario.perfil === MEMBRO && Number(linha.idResponsavel) === usuario.id) return "ok";
+    return "sem-acesso";
 }
 
 async function recusar(conexao: Conexao, res: Response, codigo: number, erro: string) {

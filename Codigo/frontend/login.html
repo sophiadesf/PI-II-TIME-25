@@ -14,9 +14,6 @@
     <link rel="stylesheet" href="css/style.css">
 
     <script src="js/layout.js"></script>
-    <script>
-      verificarAutenticacao();
-    </script>
 
     <!-- Tipografia definida - Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -55,17 +52,14 @@
 
             <div class="form-group mb-3">
               <label for="senha">Senha</label>
+              <div class="form-text">
+                A senha deve ter 8 caracteres e conter letras e números
+              </div>
               <input type="password" id="senha" class="form-control login-input" placeholder="••••••••" required>
             </div>
 
             <button type="submit" class="btn btn-login w-100 mt-2">Entrar na minha conta</button>
           </form>
-
-          <div class="login-actions mt-4">
-            <a href="esqueci-senha.html">Esqueceu a senha?</a>
-            <span>•</span>
-            <a href="cadastro.html">Criar conta</a>
-          </div>
         </div>
       </div>
 

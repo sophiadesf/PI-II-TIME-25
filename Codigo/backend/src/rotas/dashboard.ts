@@ -1,108 +1,319 @@
-
 /*
-    Rotas do dashboard (resumo das demandas)
+    Rotas do dashboard (indicadores resumidos das demandas, consultados no banco)
 
     Autor: Sophia Dalla Bernardina Lopes
-
-    Arquivo responsável por consultar os indicadores do Dashboard diretamente no banco de dados
 */
 
 import { Router, Request, Response } from "express";
 import { getConn } from "../db";
+import { exigirLogin, UsuarioSessao } from "../autenticacao";
 
 const rotasDashboard = Router();
 
-// GET /dashboard?periodo=7, 30 ou 90
-rotasDashboard.get("/", async (req: Request, res: Response) => {
+// GET /dashboard?periodo=30&idUsuario=2
+// O Administrador visualiza todas as demandas.
+// O Líder de Projeto e o Membro da Equipe visualizam as demandas dos projetos vinculados.
+// GET /dashboard?periodo=30
+// Consulta os indicadores conforme o perfil do usuário autenticado.
+rotasDashboard.get("/", exigirLogin, async (req: Request, res: Response) => {
+
+    // Recupera o usuário autenticado pela sessão do servidor.
+    const usuario: UsuarioSessao = res.locals.usuario;
+
+    const idUsuario = usuario.id;
+
     let conexao;
+
     try {
         const periodoRecebido = Number(req.query.periodo || 30);
         const periodo = [7, 30, 90].includes(periodoRecebido) ? periodoRecebido : 30;
 
+        // Pega uma conexão emprestada do pool.
         conexao = await getConn();
 
+        // Identifica o perfil do usuário autenticado.
+        const administrador = usuario.perfil === "Administrador" ? 1 : 0;
+        const membro = usuario.perfil === "Membro da Equipe" ? 1 : 0;
+
+        // Define quais demandas podem ser visualizadas pelo usuário.
+        const demandasVisiveis = `
+            WITH DEMANDAS_VISIVEIS AS (
+                SELECT D.*
+                FROM DEMANDAS D
+                WHERE :administrador = 1
+                   OR EXISTS (
+                        SELECT 1
+                        FROM PROJETO_USUARIO PU
+                        WHERE PU.ID_PROJETO = D.ID_PROJETO
+                          AND PU.ID_USUARIO = :idUsuario
+                   )
+                   OR (
+                        :membro = 1
+                        AND D.ID_RESPONSAVEL = :idUsuario
+                   )
+            )
+        `;
+
+        const parametros = {
+            administrador,
+            membro,
+            idUsuario
+        };
+      
         // =====================================================
         // 1. CONSULTA DOS INDICADORES GERAIS
         // =====================================================
 
         const resultadoIndicadores = await conexao.execute(
-            `SELECT
-                COUNT(CASE WHEN DATA_CRIACAO >= TRUNC(SYSDATE) - :periodo + 1 THEN 1 END) AS ABERTAS,
-                COUNT(CASE WHEN STATUS = 'Em andamento' THEN 1 END) AS DESENVOLVIMENTO,
-                COUNT(CASE WHEN STATUS = 'Em revisao' THEN 1 END) AS ANALISE,
-                COUNT(CASE WHEN STATUS = 'Concluida' AND DATA_ATUALIZACAO >= TRUNC(SYSDATE) - :periodo + 1 AND DATA_ATUALIZACAO < TRUNC(SYSDATE) + 1 THEN 1 END) AS TOTAL_CONCLUIDAS,
-                COUNT(CASE WHEN STATUS = 'Concluida' AND PRAZO_FINALIZACAO IS NOT NULL AND DATA_ATUALIZACAO >= TRUNC(SYSDATE) - :periodo + 1 AND DATA_ATUALIZACAO < TRUNC(SYSDATE) + 1 AND DATA_ATUALIZACAO <= PRAZO_FINALIZACAO THEN 1 END) AS CONCLUIDAS_NO_PRAZO,
-                COUNT(CASE WHEN STATUS IN ('Aberta', 'Em andamento', 'Em revisao') THEN 1 END) AS ATIVAS
-                FROM DEMANDAS`,{periodo}, {outFormat: 4002}
+            `${demandasVisiveis}
+            SELECT
+                COUNT(*) AS TOTAL,
+
+                COUNT(CASE
+                    WHEN STATUS = 'Aberta' THEN 1
+                END) AS ABERTAS,
+
+                COUNT(CASE
+                    WHEN STATUS = 'Em andamento' THEN 1
+                END) AS DESENVOLVIMENTO,
+
+                COUNT(CASE
+                    WHEN STATUS = 'Em revisao' THEN 1
+                END) AS ANALISE,
+
+                COUNT(CASE
+                    WHEN STATUS = 'Concluida' THEN 1
+                END) AS CONCLUIDAS,
+
+                COUNT(CASE
+                    WHEN STATUS = 'Cancelada' THEN 1
+                END) AS CANCELADAS,
+
+                COUNT(CASE
+                    WHEN STATUS IN ('Aberta', 'Em andamento', 'Em revisao')
+                    THEN 1
+                END) AS ATIVAS,
+
+                COUNT(CASE
+                    WHEN PRIORIDADE = 'Critica'
+                     AND STATUS IN ('Aberta', 'Em andamento', 'Em revisao')
+                    THEN 1
+                END) AS CRITICAS_ABERTAS,
+
+                COUNT(CASE
+                    WHEN STATUS IN ('Aberta', 'Em andamento', 'Em revisao')
+                     AND PRAZO_FINALIZACAO >= TRUNC(SYSDATE)
+                     AND PRAZO_FINALIZACAO < TRUNC(SYSDATE) + 8
+                    THEN 1
+                END) AS PROXIMAS_PRAZO,
+
+                COUNT(CASE
+                    WHEN STATUS = 'Concluida'
+                     AND PRAZO_FINALIZACAO IS NOT NULL
+                     AND DATA_ATUALIZACAO >= TRUNC(SYSDATE) - :periodo + 1
+                     AND DATA_ATUALIZACAO < TRUNC(SYSDATE) + 1
+                    THEN 1
+                END) AS TOTAL_CONCLUIDAS,
+
+                COUNT(CASE
+                    WHEN STATUS = 'Concluida'
+                     AND PRAZO_FINALIZACAO IS NOT NULL
+                     AND DATA_ATUALIZACAO >= TRUNC(SYSDATE) - :periodo + 1
+                     AND DATA_ATUALIZACAO < TRUNC(SYSDATE) + 1
+                     AND TRUNC(DATA_ATUALIZACAO) <= TRUNC(PRAZO_FINALIZACAO)
+                    THEN 1
+                END) AS CONCLUIDAS_NO_PRAZO
+
+            FROM DEMANDAS_VISIVEIS`,
+            { ...parametros, periodo }
         );
 
         const indicadores = resultadoIndicadores.rows?.[0] as any;
 
-        // Calcula a aderência considerando as demandas concluídas no período que possuem prazo de finalização definido.
+        // Calcula a aderência considerando somente as demandas concluídas
+        // no período que possuem prazo de finalização definido.
         const totalConcluidas = Number(indicadores.TOTAL_CONCLUIDAS || 0);
         const concluidasNoPrazo = Number(indicadores.CONCLUIDAS_NO_PRAZO || 0);
 
-        const aderencia = totalConcluidas > 0 ? Math.round((concluidasNoPrazo / totalConcluidas) * 100) : 0;
+        const aderencia = totalConcluidas > 0
+            ? Math.round((concluidasNoPrazo / totalConcluidas) * 100)
+            : 0;
 
         // =====================================================
         // 2. CONSULTA DO FLUXO DAS ÚLTIMAS 8 SEMANAS
         // =====================================================
+
         const resultadoFluxo = await conexao.execute(
-            `
-            WITH SEMANAS AS (SELECT TRUNC(SYSDATE, 'IW') - (7 * (LEVEL - 1)) AS INICIO FROM DUAL CONNECT BY LEVEL <= 8),
-            ABERTAS AS (SELECT TRUNC(DATA_CRIACAO, 'IW') AS SEMANA, COUNT(*) AS TOTAL FROM DEMANDAS WHERE DATA_CRIACAO >= TRUNC(SYSDATE, 'IW') - 49 GROUP BY TRUNC(DATA_CRIACAO, 'IW')),
-            CONCLUIDAS AS (SELECT TRUNC(DATA_ATUALIZACAO, 'IW') AS SEMANA, COUNT(*) AS TOTAL FROM DEMANDAS WHERE STATUS = 'Concluida' AND DATA_ATUALIZACAO >= TRUNC(SYSDATE, 'IW') - 49 GROUP BY TRUNC(DATA_ATUALIZACAO, 'IW'))
-            SELECT TO_CHAR(S.INICIO, 'DD/MM') AS SEMANA, NVL(A.TOTAL, 0) AS ABERTAS, NVL(C.TOTAL, 0) AS CONCLUIDAS
+            `${demandasVisiveis},
+            SEMANAS AS (
+                SELECT TRUNC(SYSDATE, 'IW') - (7 * (LEVEL - 1)) AS INICIO
+                FROM DUAL
+                CONNECT BY LEVEL <= 8
+            ),
+            ABERTAS AS (
+                SELECT TRUNC(DATA_CRIACAO, 'IW') AS SEMANA, COUNT(*) AS TOTAL
+                FROM DEMANDAS_VISIVEIS
+                WHERE DATA_CRIACAO >= TRUNC(SYSDATE, 'IW') - 49
+                  AND DATA_CRIACAO < TRUNC(SYSDATE) + 1
+                GROUP BY TRUNC(DATA_CRIACAO, 'IW')
+            ),
+            CONCLUIDAS AS (
+                SELECT TRUNC(DATA_ATUALIZACAO, 'IW') AS SEMANA, COUNT(*) AS TOTAL
+                FROM DEMANDAS_VISIVEIS
+                WHERE STATUS = 'Concluida'
+                  AND DATA_ATUALIZACAO >= TRUNC(SYSDATE, 'IW') - 49
+                  AND DATA_ATUALIZACAO < TRUNC(SYSDATE) + 1
+                GROUP BY TRUNC(DATA_ATUALIZACAO, 'IW')
+            )
+            SELECT
+                TO_CHAR(S.INICIO, 'DD/MM') AS SEMANA,
+                NVL(A.TOTAL, 0) AS ABERTAS,
+                NVL(C.TOTAL, 0) AS CONCLUIDAS
             FROM SEMANAS S
             LEFT JOIN ABERTAS A ON A.SEMANA = S.INICIO
             LEFT JOIN CONCLUIDAS C ON C.SEMANA = S.INICIO
-            ORDER BY S.INICIO`, [],
-        {outFormat: 4002});
+            ORDER BY S.INICIO`,
+            parametros
+        );
 
         // =====================================================
         // 3. CONSULTA DA DISTRIBUIÇÃO POR STATUS
         // =====================================================
+
         const resultadoDistribuicao = await conexao.execute(
-            `
+            `${demandasVisiveis}
             SELECT STATUS, COUNT(*) AS TOTAL
-            FROM DEMANDAS
+            FROM DEMANDAS_VISIVEIS
             GROUP BY STATUS
-            ORDER BY STATUS
-            `, [], { outFormat: 4002 }
+            ORDER BY STATUS`,
+            parametros
         );
 
         // =====================================================
-        // 4. CONSULTA DAS DEMANDAS MAIS RECENTES
+        // 4. CONSULTA DA DISTRIBUIÇÃO POR PRIORIDADE
+        // =====================================================
+
+        const resultadoPrioridades = await conexao.execute(
+            `${demandasVisiveis}
+            SELECT PRIORIDADE, COUNT(*) AS TOTAL
+            FROM DEMANDAS_VISIVEIS
+            GROUP BY PRIORIDADE
+            ORDER BY CASE PRIORIDADE
+                WHEN 'Critica' THEN 1
+                WHEN 'Alta' THEN 2
+                WHEN 'Media' THEN 3
+                WHEN 'Baixa' THEN 4
+            END`,
+            parametros
+        );
+
+        // =====================================================
+        // 5. CONSULTA DA DISTRIBUIÇÃO POR TIPO
+        // =====================================================
+
+        const resultadoTipos = await conexao.execute(
+            `${demandasVisiveis}
+            SELECT TIPO, COUNT(*) AS TOTAL
+            FROM DEMANDAS_VISIVEIS
+            GROUP BY TIPO
+            ORDER BY TIPO`,
+            parametros
+        );
+
+        // =====================================================
+        // 6. CONSULTA DAS DEMANDAS CRÍTICAS EM ABERTO
+        // =====================================================
+
+        const resultadoCriticas = await conexao.execute(
+            `${demandasVisiveis}
+            SELECT
+                D.ID_DEMANDA,
+                D.TITULO,
+                D.STATUS,
+                D.PRIORIDADE,
+                NVL(U.NOME, 'Não atribuído') AS RESPONSAVEL,
+                TO_CHAR(D.PRAZO_FINALIZACAO, 'DD/MM/YYYY') AS PRAZO
+            FROM DEMANDAS_VISIVEIS D
+            LEFT JOIN USUARIOS U ON D.ID_RESPONSAVEL = U.ID_USUARIO
+            WHERE D.PRIORIDADE = 'Critica'
+              AND D.STATUS IN ('Aberta', 'Em andamento', 'Em revisao')
+            ORDER BY D.PRAZO_FINALIZACAO ASC NULLS LAST,
+                     D.DATA_CRIACAO DESC`,
+            parametros
+        );
+
+        // =====================================================
+        // 7. CONSULTA DAS DEMANDAS PRÓXIMAS DO PRAZO
+        // =====================================================
+
+        const resultadoProximasPrazo = await conexao.execute(
+            `${demandasVisiveis}
+            SELECT
+                D.ID_DEMANDA,
+                D.TITULO,
+                D.STATUS,
+                D.PRIORIDADE,
+                NVL(U.NOME, 'Não atribuído') AS RESPONSAVEL,
+                TO_CHAR(D.PRAZO_FINALIZACAO, 'DD/MM/YYYY') AS PRAZO,
+                TRUNC(D.PRAZO_FINALIZACAO) - TRUNC(SYSDATE) AS DIAS_RESTANTES
+            FROM DEMANDAS_VISIVEIS D
+            LEFT JOIN USUARIOS U ON D.ID_RESPONSAVEL = U.ID_USUARIO
+            WHERE D.STATUS IN ('Aberta', 'Em andamento', 'Em revisao')
+              AND D.PRAZO_FINALIZACAO >= TRUNC(SYSDATE)
+              AND D.PRAZO_FINALIZACAO < TRUNC(SYSDATE) + 8
+            ORDER BY D.PRAZO_FINALIZACAO ASC,
+                     D.ID_DEMANDA ASC`,
+            parametros
+        );
+
+        // =====================================================
+        // 8. CONSULTA DAS DEMANDAS MAIS RECENTES
         // =====================================================
 
         const resultadoRecentes = await conexao.execute(
-            `
-            SELECT D.ID_DEMANDA, D.TITULO, D.STATUS, D.PRIORIDADE, NVL(U.NOME, 'Não atribuído') AS RESPONSAVEL
-            FROM DEMANDAS D
-            LEFT JOIN USUARIOS U ON D.ID_RESPONSAVEL = U.ID_USUARIO ORDER BY D.DATA_CRIACAO DESC, D.ID_DEMANDA DESC FETCH FIRST 5 ROWS ONLY `,
-            [],
-            {outFormat: 4002}
+            `${demandasVisiveis}
+            SELECT
+                D.ID_DEMANDA,
+                D.TITULO,
+                D.STATUS,
+                D.PRIORIDADE,
+                NVL(U.NOME, 'Não atribuído') AS RESPONSAVEL
+            FROM DEMANDAS_VISIVEIS D
+            LEFT JOIN USUARIOS U ON D.ID_RESPONSAVEL = U.ID_USUARIO
+            ORDER BY D.DATA_CRIACAO DESC, D.ID_DEMANDA DESC
+            FETCH FIRST 5 ROWS ONLY`,
+            parametros
         );
 
         // =====================================================
-        // 5. RETORNO DOS DADOS PARA O FRONTEND
+        // 9. RETORNO DOS DADOS PARA O FRONTEND
         // =====================================================
+
         res.status(200).json({
             periodo: periodo,
             indicadores: {
+                total: Number(indicadores.TOTAL || 0),
                 abertas: Number(indicadores.ABERTAS || 0),
                 desenvolvimento: Number(indicadores.DESENVOLVIMENTO || 0),
                 analise: Number(indicadores.ANALISE || 0),
+                concluidas: Number(indicadores.CONCLUIDAS || 0),
+                canceladas: Number(indicadores.CANCELADAS || 0),
                 aderencia: aderencia,
-                ativas: Number(indicadores.ATIVAS || 0)
+                ativas: Number(indicadores.ATIVAS || 0),
+                criticasAbertas: Number(indicadores.CRITICAS_ABERTAS || 0),
+                proximasPrazo: Number(indicadores.PROXIMAS_PRAZO || 0)
             },
             fluxo: resultadoFluxo.rows,
             distribuicao: resultadoDistribuicao.rows,
+            prioridades: resultadoPrioridades.rows,
+            tipos: resultadoTipos.rows,
+            criticas: resultadoCriticas.rows,
+            proximasPrazo: resultadoProximasPrazo.rows,
             recentes: resultadoRecentes.rows
         });
     } catch (erro) {
         console.error("Erro ao consultar o Dashboard:", erro);
-        res.status(500).json({erro: "Não foi possível carregar os indicadores do Dashboard."});
+        res.status(500).json({ erro: "Não foi possível carregar os indicadores do Dashboard." });
     } finally {
         if (conexao) {
             await conexao.close();

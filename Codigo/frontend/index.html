@@ -28,7 +28,7 @@
             <div id="menu"></div>
             
             <!-- Conteudo do Dashboard -->
-            <div class="main">
+            <div class="main" id="conteudoDashboard" style="display: none;">
                 <div class="content">
                     <!-- Mensagens de erro retornadas pela API -->
                     <div id="mensagemErro" class="alert alert-danger" style="display: none;" role="alert"></div>
@@ -37,7 +37,7 @@
                     <div class="cabecalho-div">
                         <div>
                             <h1>Visão geral</h1>
-                            <p id="periodoDashboard">Últimos 30 dias · 4 demandas ativas</p>
+                            <p id="periodoDashboard">Carregando indicadores...</p>
                         </div>
 
                         <!-- Filtros de período do Dashboard -->
@@ -49,26 +49,51 @@
                     </div>
 
                     <!-- Cards de indicadores gerais do Dashboard -->
-                    <div class="cards">
+                    <div class="cards dashboard-cards">
+                        <div class="card">
+                            <span class="card-title">TOTAL DE DEMANDAS</span>
+                            <h3 id="valorTotal">0</h3>
+                            <p>demandas cadastradas</p>
+                        </div>
                         <div class="card">
                             <span class="card-title">DEMANDAS ABERTAS</span>
-                            <h3 id="valorAbertas">12</h3>
-                            <p id="descricaoAbertas">entraram nos últimos 30 dias</p>
+                            <h3 id="valorAbertas">0</h3>
+                            <p>demandas aguardando início</p>
                         </div>
                         <div class="card">
                             <span class="card-title">EM DESENVOLVIMENTO</span>
-                            <h3 id="valorDesenvolvimento">8</h3>
-                            <p>demandas em desenvolvimento</p>
+                            <h3 id="valorDesenvolvimento">0</h3>
+                            <p>demandas em andamento</p>
                         </div>
                         <div class="card">
                             <span class="card-title">EM ANÁLISE</span>
-                            <h3 id="valorAnalise">5</h3>
-                            <p>demandas aguardando análise</p>
+                            <h3 id="valorAnalise">0</h3>
+                            <p>demandas em revisão</p>
+                        </div>
+                        <div class="card">
+                            <span class="card-title">CONCLUÍDAS</span>
+                            <h3 id="valorConcluidas">0</h3>
+                            <p>demandas finalizadas</p>
+                        </div>
+                        <div class="card">
+                            <span class="card-title">CANCELADAS</span>
+                            <h3 id="valorCanceladas">0</h3>
+                            <p>demandas canceladas</p>
                         </div>
                         <div class="card">
                             <span class="card-title">ADERÊNCIA</span>
-                            <h3 id="valorAderencia">92%</h3>
-                            <p>demandas dentro do prazo</p>
+                            <h3 id="valorAderencia">0%</h3>
+                            <p id="descricaoAderencia">demandas concluídas dentro do prazo</p>
+                        </div>
+                        <div class="card">
+                            <span class="card-title">CRÍTICAS EM ABERTO</span>
+                            <h3 id="valorCriticas" class="indicador-critico">0</h3>
+                            <p>demandas críticas não finalizadas</p>
+                        </div>
+                        <div class="card">
+                            <span class="card-title">PRÓXIMAS DO PRAZO</span>
+                            <h3 id="valorProximasPrazo" class="indicador-prazo">0</h3>
+                            <p>vencimento de hoje até os próximos 7 dias</p>
                         </div>
                     </div>
 
@@ -77,7 +102,10 @@
                             <div class="panel-div">
                                 <div>
                                     <h2>Fluxo de demandas</h2>
-                                    <p>Comparativo semanal entre demandas abertas e entregues</p>
+                                    <div class="legenda-grafico">
+                                        <span>■ Cadastradas</span>
+                                        <span>■ Concluídas</span>
+                                    </div>
                                 </div>
                                 <button class="period">Últimas 8 semanas</button>
                             </div>
@@ -94,11 +122,38 @@
                             <div class="panel-div">
                                 <div>
                                     <h2>Distribuição por etapa</h2>
-                                    <p>71 demandas em andamento no momento</p>
+                                    <p id="descricaoDistribuicao">Demandas distribuídas por status</p>
                                 </div>
                             </div>
                             <!-- Distribuição das demandas por status -->
                             <div id="graficoDistribuicao" class="grafico-distribuicao"></div>
+                        </div>
+                    </div>
+
+                    <!-- Distribuição das demandas por prioridade e tipo -->
+                    <div class="dashboard-grid dashboard-grid-distribuicao">
+                        <div class="panel distribution">
+                            <div class="panel-header">
+                                <div>
+                                    <h2>Distribuição por prioridade</h2>
+                                    <p>Quantidade de demandas por nível de prioridade</p>
+                                </div>
+                            </div>
+
+                            <!-- Distribuição das demandas por prioridade -->
+                            <div id="graficoPrioridades" class="grafico-distribuicao"></div>
+                        </div>
+
+                        <div class="panel distribution">
+                            <div class="panel-header">
+                                <div>
+                                    <h2>Distribuição por tipo</h2>
+                                    <p>Quantidade de demandas por tipo de atividade</p>
+                                </div>
+                            </div>
+
+                            <!-- Distribuição das demandas por tipo -->
+                            <div id="graficoTipos" class="grafico-distribuicao"></div>
                         </div>
                     </div>
 
@@ -121,6 +176,61 @@
                                     </tr>
                                 </thead>
                                 <tbody id="tabelaRecentes">
+                                    <!-- Os registros serão carregados pela API -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Demandas críticas em aberto -->
+                    <div class="panel demands painel-alertas">
+                        <div class="panel-header">
+                            <div>
+                                <h2>Demandas críticas em aberto</h2>
+                                <p>Demandas de prioridade crítica que ainda não foram finalizadas</p>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Título</th>
+                                        <th>Responsável</th>
+                                        <th>Status</th>
+                                        <th>Prazo</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabelaCriticas">
+                                    <!-- Os registros serão carregados pela API -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Demandas próximas do prazo de finalização -->
+                    <div class="panel demands painel-alertas">
+                        <div class="panel-header">
+                            <div>
+                                <h2>Demandas próximas do prazo</h2>
+                                <p>Demandas ativas com vencimento de hoje até os próximos 7 dias</p>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Título</th>
+                                        <th>Responsável</th>
+                                        <th>Prioridade</th>
+                                        <th>Prazo</th>
+                                        <th>Dias restantes</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabelaProximasPrazo">
                                     <!-- Os registros serão carregados pela API -->
                                 </tbody>
                             </table>

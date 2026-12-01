@@ -1,5 +1,6 @@
 /*
-    Rotas de consulta da Listagem de Demandas
+    Rotas de consulta da Listagem de Demandas (filtros, busca e ordenação)
+
     Autor: João Felipe Bodo Pinheiro
 */
 
@@ -12,11 +13,6 @@ import { exigirLogin } from "../autenticacao";
 
 // Cria o roteador responsável pelas consultas de demandas.
 const router = express.Router();
-
-// Mesma regra da rota de projetos: administrador vê tudo; demais, seus vínculos.
-function condicaoAcesso(indice: number) {
-    return `EXISTS (SELECT 1 FROM PROJETO_USUARIO PU WHERE PU.ID_PROJETO = D.ID_PROJETO AND PU.ID_USUARIO = :${indice})`;
-}
 
 // Aceita os valores do banco e suas formas acentuadas usadas na interface.
 function normalizarFiltro(valor: string) {
@@ -134,91 +130,9 @@ router.get("/", exigirLogin, async (req: Request, res: Response) => {
     }
 });
 
-// GET /demandas/:id
-// Consulta uma demanda específica, exigindo sessão válida e autorização sobre o projeto.
-router.get("/:id", exigirLogin, async (req: Request, res: Response) => {
-    // Valida se o identificador recebido pela URL é um inteiro positivo.
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) {
-        return res.status(400).json({ error: "ID inválido." });
-    }
-
-    let conn;
-    try {
-        conn = await getConn();
-        const usuario = res.locals.usuario;
-        // Monta a condição de acesso e os binds conforme o perfil autenticado.
-        const acesso = usuario.perfil === "Administrador" ? "" : " AND " + condicaoAcesso(2);
-        const binds = usuario.perfil === "Administrador" ? [id] : [id, usuario.id];
-        // Busca também os nomes do projeto e do responsável e as datas necessárias à tela de detalhes.
-        const result = await conn.execute(
-            `SELECT D.ID_DEMANDA AS "id",
-                    D.TITULO AS "titulo",
-                    D.DESCRICAO AS "descricao",
-                    D.TIPO AS "tipo",
-                    D.PRIORIDADE AS "prioridade",
-                    D.STATUS AS "status",
-                    P.NOME AS "projeto",
-                    R.NOME AS "responsavel",
-                    D.PRAZO_FINALIZACAO AS "prazo",
-                    D.DATA_CRIACAO AS "dataCriacao",
-                    D.DATA_ATUALIZACAO AS "dataAtualizacao"
-               FROM DEMANDAS D
-               JOIN PROJETOS P ON P.ID_PROJETO = D.ID_PROJETO
-               LEFT JOIN USUARIOS R ON R.ID_USUARIO = D.ID_RESPONSAVEL
-              WHERE D.ID_DEMANDA = :1${acesso}`,
-            binds
-        );
-
-        // Retorna o registro autorizado ou informa que a demanda não foi encontrada.
-        if (result.rows && result.rows.length > 0) {
-            return res.status(200).json(result.rows[0]);
-        } else {
-            return res.status(404).json({ error: "Demanda não encontrada" });
-        }
-    } catch (error) {
-        console.error("Erro ao consultar demanda:", error);
-        return res.status(500).json({ error: "Erro ao consultar banco de dados." });
-    } finally {
-        if (conn) {
-            try {
-                await conn.close();
-            } catch (error) {
-                console.error("Erro ao fechar conexão:", error);
-            }
-        }
-    }
-});
-
-// Protege também as leituras auxiliares da tela de detalhes, antes das outras rotas.
-router.get(["/:id/comentarios", "/:id/historico"], exigirLogin, async (req, res, next) => {
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) {
-        res.status(400).json({ error: "ID inválido." });
-        return;
-    }
-    let conn;
-    try {
-        conn = await getConn();
-        const usuario = res.locals.usuario;
-        // Verifica se o usuário pode consultar os comentários e o histórico da demanda.
-        const admin = usuario.perfil === "Administrador";
-        const resultado = await conn.execute(
-            "SELECT D.ID_DEMANDA FROM DEMANDAS D WHERE D.ID_DEMANDA = :1" + (admin ? "" : " AND " + condicaoAcesso(2)),
-            admin ? [id] : [id, usuario.id]);
-        if (!resultado.rows?.length) {
-            res.status(404).json({ error: "Demanda não encontrada." });
-            return;
-        }
-    } catch (erro) {
-        next(erro);
-        return;
-    } finally {
-        if (conn) await conn.close();
-    }
-    // Após verificar o acesso e devolver a conexão ao pool, encaminha a requisição à rota correspondente.
-    next();
-});
+// Obs: GET /demandas/:id, comentários e histórico ficam em detalhesdemanda.ts.
+// Esta rota não pode ter um GET /:id próprio: como é registrada antes no index.ts,
+// ela responderia no lugar da rota de detalhes, sem os campos que a tela de detalhes usa.
 
 // Exporta o roteador para ser registrado no servidor Express.
 export default router;

@@ -1,7 +1,7 @@
 <!--
-    README do repositório PI-II-TIME-25
-    Autora: Sophia de Souza Fabri
-    Revisão: Pedro Tafner
+    README do repositório PI-II-TIME-25 (apresentação do projeto e instruções de execução)
+
+    Autor: Sophia de Souza Fabri
 -->
 
 # Sistema de Acompanhamento de Demandas de Desenvolvimento
@@ -27,7 +27,7 @@ O autor de cada arquivo está indicado no topo dele.
 - Frontend: HTML5, CSS3, JavaScript e Bootstrap 5.3
 - Backend: Node.js (LTS) com TypeScript e Express 5
 - Banco de dados: Oracle, acessado pelo driver `oracledb`
-- Sessão e senhas: `express-session` (cookie de sessão) e `bcryptjs` (hash das senhas)
+- Sessão e senhas: `express-session` (cookie de sessão) e `bcryptjs` (hash das senhas, veja abaixo)
 - Prazo de finalização: a [BrasilAPI](https://brasilapi.com.br/docs#tag/Feriados-Nacionais) informa os feriados nacionais, e o sistema recusa prazos que caem em um deles
 
 ## Estrutura do repositório
@@ -41,6 +41,8 @@ PI-II-TIME-25/
 │   │   │   ├── db.ts           pool de conexões com o Oracle
 │   │   │   ├── autenticacao.ts sessão e middleware exigirLogin
 │   │   │   ├── feriados.ts     consulta à BrasilAPI
+│   │   │   ├── senhas.ts       hash das senhas com bcrypt
+│   │   │   ├── scripts/        hashSenhas.ts (criptografa senhas antigas do banco)
 │   │   │   └── rotas/          uma rota por funcionalidade
 │   │   ├── .env.example    modelo das configurações do banco
 │   │   ├── package.json
@@ -55,7 +57,7 @@ PI-II-TIME-25/
 
 ## Como executar
 
-Você vai precisar do Node.js na versão LTS, do VS Code com a extensão Live Server e de acesso ao Oracle da PUC (pela rede da universidade ou pela VPN).
+Você vai precisar do Node.js na versão LTS e de acesso ao Oracle da PUC (pela rede da universidade ou pela VPN).
 
 ### 1. Banco de dados
 
@@ -63,11 +65,11 @@ Num schema vazio, execute `Documentos/script.sql` e depois `Documentos/dados.sql
 
 ### 2. Configuração
 
-Em `Codigo/backend`, copie o `.env.example` para um arquivo `.env` e preencha `ORACLE_USER` e `ORACLE_PASSWORD` com o usuário e a senha do seu schema. O `.env` está no `.gitignore` e não deve ir para o GitHub.
+Em `Codigo/backend`, copie o `.env.example` para um arquivo `.env` e preencha `ORACLE_HOST`, `ORACLE_SERVICE`, `ORACLE_USER` e `ORACLE_PASSWORD` com os dados do seu schema. O `.env` está no `.gitignore` e não deve ir para o GitHub.
 
 `SESSION_SECRET` é opcional. Se ficar vazio, o servidor gera um segredo novo a cada vez que liga, e todo mundo precisa fazer login de novo depois de reiniciar a API.
 
-### 3. API
+### 3. Servidor (API + telas)
 
 ```bash
 cd Codigo/backend
@@ -75,17 +77,27 @@ npm ci
 npm start
 ```
 
-O `npm start` compila o TypeScript para a pasta `lib/` e sobe a API na porta 3000. Para conferir, abra `http://localhost:3000/` (resposta da API) e `http://localhost:3000/banco` (data e hora lidas do Oracle).
+O `npm start` compila o TypeScript para a pasta `lib/` e sobe o servidor na porta 3000. O mesmo servidor entrega a API e as telas do frontend:
 
-### 4. Frontend
+- `http://localhost:3000/login.html`: tela de login (abra o sistema por aqui);
+- `http://localhost:3000/status`: confirma que a API está no ar;
+- `http://localhost:3000/banco`: data e hora lidas do Oracle, confirma a conexão com o banco.
 
-No VS Code, abra `Codigo/frontend/login.html` com o Live Server. Se o Live Server estiver aberto na raiz do repositório, o endereço será `http://localhost:5500/Codigo/frontend/login.html`.
+Cuidados:
 
-Três cuidados:
+- Use sempre `localhost` (e não `127.0.0.1`). A sessão é um cookie, e o navegador só o envia para o mesmo nome de host. Se a página abrir em `127.0.0.1`, ela troca sozinha para `localhost`.
+- Não abra o HTML direto pelo explorador de arquivos (`file://`): sem servidor HTTP não há cookie de sessão.
+- O frontend chama `http://localhost:3000`. Se mudar a porta no `.env`, mude também nos arquivos de `Codigo/frontend/js/`.
+- O Live Server também funciona (ex: `http://localhost:5500/Codigo/frontend/login.html`), desde que a API esteja ligada.
 
-- Não abra o HTML direto pelo explorador de arquivos (`file://`). A sessão funciona por cookie, e o navegador só envia o cookie quando a página vem de um servidor HTTP.
-- O frontend e a API precisam usar o mesmo nome de host, `localhost`. Se o Live Server abrir em `127.0.0.1`, a página troca sozinha para `localhost`.
-- A porta 3000 é da API. O frontend chama `http://localhost:3000` direto, então, se mudar a porta no `.env`, mude também nos arquivos de `js/`.
+### 4. Senhas antigas (só se o banco foi criado com uma versão antiga do `dados.sql`)
+
+```bash
+cd Codigo/backend
+npm run hash-senhas
+```
+
+O script troca toda senha que ainda estiver em texto pelo hash bcrypt. Pode rodar mais de uma vez sem problema.
 
 ## Usuários de teste
 
@@ -100,7 +112,16 @@ Criados pelo `dados.sql`:
 | Membro da Equipe | carlos@empresa.com | Membro@123 |
 | Membro da Equipe | fernanda@empresa.com | Membro@123 |
 
-O `dados.sql` grava as senhas em texto. No primeiro login de cada conta, a API troca a senha gravada pelo hash bcrypt. Depois disso, versões antigas do backend, que comparavam o texto da senha, não conseguem mais autenticar essa conta. Avise a equipe antes de testar num banco compartilhado.
+## Senhas criptografadas (funcionalidade extra)
+
+Autor: Pedro Tafner
+
+As senhas nunca ficam em texto no banco. A coluna `USUARIOS.SENHA` guarda o hash gerado pelo bcrypt (biblioteca `bcryptjs`, custo 10), por exemplo `$2b$10$uXPvUChC...`. O hash é de mão única: não dá para recuperar a senha a partir dele.
+
+- Cadastro de usuário (`POST /usuarios`): a API gera o hash antes do `INSERT` (`gerarHash` em `src/senhas.ts`).
+- Login (`POST /login`): a API compara a senha digitada com o hash usando `bcrypt.compare` (`conferirSenha`).
+- `dados.sql`: os usuários de teste já são inseridos com o hash.
+- Contas antigas com senha em texto: o script `npm run hash-senhas` converte todas de uma vez. Por segurança, o login também converte a conta na primeira entrada.
 
 ## Permissões por perfil
 
@@ -109,13 +130,14 @@ A API confere o login e o perfil em cada requisição, usando o usuário da sess
 | Ação | Administrador | Líder de Projeto | Membro da Equipe |
 |---|---|---|---|
 | Ver projetos e demandas | todos | dos projetos em que está vinculado | dos projetos em que está vinculado e as atribuídas a ele |
+| Ver e cadastrar usuários | sim | não | não |
 | Cadastrar demanda | sim | só nos projetos dele | não |
-| Editar, atribuir responsável, mudar prioridade | sim | só nos projetos dele | não |
+| Editar, atribuir responsável, mudar prioridade e prazo | sim | só nos projetos dele | não |
 | Mudar status | todas as transições | todas as transições | Aberta → Em andamento e Em andamento → Em revisão, só nas demandas dele |
 | Cancelar | sim | sim | não |
 | Comentar e ver histórico | sim | sim | sim |
 
-Demandas não são apagadas do banco. Quando uma não é mais necessária, ela passa para o status Cancelada, e o histórico continua guardado.
+Demandas não são apagadas do banco. Quando uma não é mais necessária, ela passa para o status Cancelada, e o histórico continua guardado. O prazo de finalização não pode cair em feriado nacional: a API consulta a BrasilAPI no cadastro e na edição.
 
 ## Rotas da API
 
@@ -123,12 +145,15 @@ Demandas não são apagadas do banco. Quando uma não é mais necessária, ela p
 |---|---|
 | `POST /login` e `POST /logout` | abre e encerra a sessão |
 | `GET /sessao` | devolve o usuário logado |
+| `GET /usuarios` e `POST /usuarios` | lista e cadastra usuários (Administrador; a senha é gravada como hash) |
 | `GET /dashboard?periodo=7, 30 ou 90` | indicadores do dashboard |
 | `GET /demandas` | lista as demandas, com filtros (`status`, `prioridade`, `tipo`), busca (`busca`) e ordenação (`ordenar`) |
 | `POST /demandas` | cadastra uma demanda (Administrador ou Líder) |
 | `GET /demandas/:id` | detalhes de uma demanda |
+| `PUT /demandas/:id` | edita a demanda e altera o status (inclusive cancelar), registrando o histórico |
+| `GET /demandas/:id/historico` | histórico de alterações |
 | `GET` e `POST /demandas/:id/comentarios` | lista e registra comentários |
 | `GET /projetos` | projetos que o usuário logado pode ver |
 | `GET /projetos/:id/usuarios` | participantes de um projeto, para escolher o responsável |
 
-As rotas de listagem, cadastro e detalhes de demandas e as de projetos respondem 401 quando não há login. `GET /` e `GET /banco` são públicas e servem só para testar se a API e o banco estão no ar.
+Todas as rotas acima, exceto `POST /login` e `POST /logout`, respondem 401 quando não há login. `GET /status` e `GET /banco` são públicas e servem só para testar se a API e o banco estão no ar.

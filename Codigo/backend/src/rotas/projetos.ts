@@ -2,7 +2,9 @@
     Rotas de projetos
 
     Autor: Pedro Tafner
+*/
 
+/*
     As duas rotas exigem login. O usuário considerado é sempre o da sessão:
     o Administrador vê todos os projetos ativos (item 2.1.1); Líder de Projeto
     e Membro da Equipe veem só os projetos aos quais estão vinculados (itens 2.1.2 e 2.1.3).

@@ -1,5 +1,6 @@
 /*
-    Autenticação e sessões do servidor
+    Autenticação e sessões do servidor (login obrigatório nas rotas)
+
     Autor: João Felipe Bodo Pinheiro
 */
 
