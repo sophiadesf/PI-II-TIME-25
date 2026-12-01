@@ -4,10 +4,17 @@
     Autor: Arthur Cavallaro Paioli
 */
 
+/* Área de conteúdo da tela. O style.css trava a rolagem da janela (body com overflow: hidden),
+   então esta área precisa ter a altura da tela (menos a barra superior) e rolar sozinha,
+   como a classe .main das outras telas. Sem isso, o que passa da altura da tela fica cortado. */
 .main-dd {
+    flex: 1;
+    min-width: 0;
+    height: calc(100vh - 64px);
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
-    margin: 28px 24px;
+    padding: 28px 24px;
 }
 
 .dashboard-grid-dd {
