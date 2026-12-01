@@ -10,7 +10,7 @@ import { exigirLogin, UsuarioSessao } from "../autenticacao";
 
 const rotasDashboard = Router();
 
-// GET /dashboard?periodo=30&idUsuario=2
+
 // O Administrador visualiza todas as demandas.
 // O Líder de Projeto e o Membro da Equipe visualizam as demandas dos projetos vinculados.
 // GET /dashboard?periodo=30
