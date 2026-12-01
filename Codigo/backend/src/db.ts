@@ -2,7 +2,6 @@
     Conexão com o banco de dados Oracle (pool de conexões)
 
     Autor: Pedro Tafner
-    
 */
 
 import oracledb from "oracledb";

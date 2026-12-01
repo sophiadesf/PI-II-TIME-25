@@ -2,7 +2,9 @@
     Verificação de feriados nacionais usando uma API externa (BrasilAPI)
 
     Autor: Pedro Tafner
+*/
 
+/*
     O Documento de Visão (item 2.2.5) obriga a usar uma API externa para impedir
     que o prazo de finalização de uma demanda caia em um feriado nacional.
     Este arquivo fica separado das rotas para poder ser usado tanto no cadastro

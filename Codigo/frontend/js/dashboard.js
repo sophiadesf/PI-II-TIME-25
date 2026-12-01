@@ -1,9 +1,7 @@
 /*
-    JS da tela de Dashboard
+    JS da tela de Dashboard (busca os indicadores na API e atualiza a tela)
 
     Autor: Sophia Dalla Bernardina Lopes
-
-    Arquivo responsável pela integração da tela de Dashboard com a API e pela atualização da tela com os dados
 */
 
 

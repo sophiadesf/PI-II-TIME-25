@@ -1,13 +1,14 @@
-/**
- * Js do formulário de Cadastro de Demandas
- * (validação dos campos e envio da demanda para a API, que grava no banco de dados)
- *
- * Autor: Pedro Tafner
- *
- * Quem está logado é descoberto pela sessão no servidor (verificarAutenticacao, do layout.js),
- * não pelo localStorage. A API confere login e perfil de novo em cada requisição;
- * as verificações daqui servem só para mostrar a tela certa ao usuário.
- */
+/*
+    JS do formulário de Cadastro de Demandas (validação dos campos e envio para a API)
+
+    Autor: Pedro Tafner
+*/
+
+/*
+    Quem está logado é descoberto pela sessão no servidor (verificarAutenticacao, do layout.js),
+    não pelo localStorage. A API confere login e perfil de novo em cada requisição;
+    as verificações daqui servem só para mostrar a tela certa ao usuário.
+*/
 
 // Endereço da API (servidor Node.js)
 const API_URL = "http://localhost:3000";

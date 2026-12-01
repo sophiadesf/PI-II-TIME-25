@@ -1,9 +1,7 @@
 /*
-    Rotas do dashboard (resumo das demandas)
+    Rotas do dashboard (indicadores resumidos das demandas, consultados no banco)
 
     Autor: Sophia Dalla Bernardina Lopes
-
-    Arquivo responsável por consultar os indicadores do Dashboard diretamente no banco de dados
 */
 
 import { Router, Request, Response } from "express";

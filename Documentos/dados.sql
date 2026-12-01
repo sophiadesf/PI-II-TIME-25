@@ -1,4 +1,8 @@
--- Autoria: João Felipe
+/*
+    Dados de teste do Sistema de Acompanhamento de Demandas (usuários, projetos, demandas, comentários e histórico)
+
+    Autor: João Felipe Bodo Pinheiro
+*/
 
 -- ==========================================================
 -- DADOS DE TESTE DO SISTEMA DE ACOMPANHAMENTO DE DEMANDAS
@@ -18,23 +22,28 @@
 -- ==========================================================
 -- 1. USUÁRIOS
 -- ==========================================================
+-- As senhas são gravadas como hash do bcrypt (custo 10), nunca em texto.
+-- Hashes gerados com src/senhas.ts (criptografia de senhas: Pedro Tafner).
+-- Senhas para o login de teste: Administrador = Admin@123,
+-- Líder de Projeto = Lider@123, Membro da Equipe = Membro@123.
+-- ==========================================================
 INSERT INTO USUARIOS (NOME, EMAIL, SENHA, PERFIL)
-VALUES ('Ana Souza', 'ana@empresa.com', 'Admin@123', 'Administrador');
+VALUES ('Ana Souza', 'ana@empresa.com', '$2b$10$uXPvUChCCPneDSC/DzJ1Ku4s1g92uYQgZJSlBI5FO4XN6dTxcAxOe', 'Administrador');
 
 INSERT INTO USUARIOS (NOME, EMAIL, SENHA, PERFIL)
-VALUES ('Bruno Lima', 'bruno@empresa.com', 'Lider@123', 'Lider de Projeto');
+VALUES ('Bruno Lima', 'bruno@empresa.com', '$2b$10$aFY7txQr/JDtSwtv9sTml.DDiOXVmAHY/tbhswgvYCcqNgG/VTo1C', 'Lider de Projeto');
 
 INSERT INTO USUARIOS (NOME, EMAIL, SENHA, PERFIL)
-VALUES ('Carla Mendes', 'carla@empresa.com', 'Membro@123', 'Membro da Equipe');
+VALUES ('Carla Mendes', 'carla@empresa.com', '$2b$10$UYwxrIpSq08lfWxqCbVwTee6oYX6EwjB65qZKk9nl0KcTejkmVpWy', 'Membro da Equipe');
 
 INSERT INTO USUARIOS (NOME, EMAIL, SENHA, PERFIL)
-VALUES ('Carlos Pinheiro', 'carlos@empresa.com', 'Membro@123', 'Membro da Equipe');
+VALUES ('Carlos Pinheiro', 'carlos@empresa.com', '$2b$10$UYwxrIpSq08lfWxqCbVwTee6oYX6EwjB65qZKk9nl0KcTejkmVpWy', 'Membro da Equipe');
 
 INSERT INTO USUARIOS (NOME, EMAIL, SENHA, PERFIL)
-VALUES ('Diego Rocha', 'diego@empresa.com', 'Lider@123', 'Lider de Projeto');
+VALUES ('Diego Rocha', 'diego@empresa.com', '$2b$10$aFY7txQr/JDtSwtv9sTml.DDiOXVmAHY/tbhswgvYCcqNgG/VTo1C', 'Lider de Projeto');
 
 INSERT INTO USUARIOS (NOME, EMAIL, SENHA, PERFIL)
-VALUES ('Fernanda Alves', 'fernanda@empresa.com', 'Membro@123', 'Membro da Equipe');
+VALUES ('Fernanda Alves', 'fernanda@empresa.com', '$2b$10$UYwxrIpSq08lfWxqCbVwTee6oYX6EwjB65qZKk9nl0KcTejkmVpWy', 'Membro da Equipe');
 
 -- ==========================================================
 -- 2. PROJETOS

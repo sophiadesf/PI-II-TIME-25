@@ -6,17 +6,21 @@
 
 const titulos = {
     "login.html": "Login",
-    "cadastro.html": "Cadastro",
+    "cadastro.html": "Cadastrar Usuário",
     "index.html": "Dashboard",
     "listademandas.html": "Lista de Demandas",
     "novademanda.html": "Nova Demanda",
-    "detalhesdemanda.html": "Detalhes da Demanda",
-    "esqueci-senha.html": "Recuperar Senha"
+    "detalhesdemanda.html": "Detalhes da Demanda"
 };
 
-const pagina = window.location.pathname.split("/").pop();
+// Nome do arquivo da página atual. Em http://localhost:3000/ (sem arquivo) é o Dashboard.
+const pagina = window.location.pathname.split("/").pop() || "index.html";
 
-const paginasPublicas = ["login.html", "cadastro.html", "esqueci-senha.html"];
+// Telas que podem ser abertas sem login
+const paginasPublicas = ["login.html"];
+
+// Telas exclusivas do Administrador (a API também confere o perfil em cada requisição)
+const paginasAdministrador = ["cadastro.html"];
 let consultaSessao;
 
 // O cookie SameSite=Lax exige o mesmo site no frontend e na API.
@@ -25,7 +29,7 @@ let consultaSessao;
 function normalizarEndereco() {
     const url = new URL(window.location.href);
     if (url.protocol === "file:") {
-        alert("Abra esta página pelo Live Server do VS Code. A porta 3000 é exclusiva da API.");
+        alert("Abra o sistema pelo servidor: http://localhost:3000");
         return true;
     }
     if (url.hostname === "127.0.0.1" || url.hostname === "[::1]") {
@@ -64,7 +68,10 @@ function verificarAutenticacao() {
                 const usuario = dados.usuario;
                 localStorage.setItem("usuarioLogado", JSON.stringify(usuario));
 
-                if (paginasPublicas.includes(pagina)) {
+                // Quem já está logado não precisa ver o login, e quem não é Administrador
+                // não pode abrir as telas exclusivas dele
+                if (paginasPublicas.includes(pagina) ||
+                    (paginasAdministrador.includes(pagina) && usuario.perfil !== "Administrador")) {
                     window.location.replace("index.html");
                 }
                 return usuario;
@@ -74,7 +81,7 @@ function verificarAutenticacao() {
                     const aviso = document.createElement("div");
                     aviso.className = "alert alert-danger m-3";
                     aviso.setAttribute("role", "alert");
-                    aviso.textContent = "Não foi possível confirmar a sessão. Verifique a API em http://localhost:3000/ e recarregue a página.";
+                    aviso.textContent = "Não foi possível confirmar a sessão. Verifique a API em http://localhost:3000/status e recarregue a página.";
                     if (document.body) document.body.prepend(aviso);
                 }
                 return null;
@@ -161,6 +168,12 @@ async function carregarLayout() {
                 if (perfisQueCadastram.includes(usuario.perfil)) {
                     botaoNovaDemanda.classList.remove("d-none");
                 }
+            }
+
+            // Exibe a opção de cadastrar usuários apenas para o Administrador.
+            const linkCadastroUsuario = document.getElementById("linkCadastroUsuario");
+            if (linkCadastroUsuario && usuario && usuario.perfil === "Administrador") {
+                linkCadastroUsuario.classList.remove("d-none");
             }
 
             // Destaca a opção correspondente à página atual.

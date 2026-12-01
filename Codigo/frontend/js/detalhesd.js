@@ -1,10 +1,14 @@
 /*
-    JavaScript da tela de Detalhes da Demanda.
+    JS da tela de Detalhes da Demanda
+
+    Autor: Arthur Cavallaro Paioli
+*/
+
+/*
     As informações são consultadas e salvas no banco pela API.
     A API identifica o usuário pelo cookie de sessão; o autor de comentários e alterações
     nunca é enviado pelo frontend. Aqui só se mostra o que o perfil pode fazer; quem garante
     as regras é a API.
-    Autor: Arthur Cavallaro Paioli
 */
 const API_URL = "http://localhost:3000";
 const parametros = new URLSearchParams(window.location.search);
@@ -103,8 +107,13 @@ function abrirComentario() {
     document.getElementById("textoComentario").focus();
 }
 
+// Formata as datas da API para o padrão brasileiro.
+// Datas sem hora ("AAAA-MM-DD", como o prazo) são montadas pelas partes: new Date("2026-10-20")
+// seria lida como meia-noite UTC e apareceria como 19/10 no horário de Brasília.
 function formatarData(data, comHora = false) {
     if (!data) return "-";
+    const somenteData = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(data));
+    if (somenteData) return `${somenteData[3]}/${somenteData[2]}/${somenteData[1]}`;
     const dataObj = new Date(data);
     if (isNaN(dataObj.getTime())) return String(data);
     return comHora ? dataObj.toLocaleString("pt-BR") : dataObj.toLocaleDateString("pt-BR");
@@ -333,7 +342,8 @@ function colocarNoCampo(idCampo, elemento) {
 }
 
 async function carregarProjetosNoFormulario(select) {
-    const resposta = await chamarApi(`/projetos?idUsuario=${idUsuarioLogado()}`);
+    // A API devolve os projetos do usuário da sessão (o Administrador recebe todos)
+    const resposta = await chamarApi("/projetos");
     const projetos = await resposta.json();
     if (!resposta.ok) throw new Error(projetos.erro || "Não foi possível carregar os projetos.");
     select.innerHTML = "";
